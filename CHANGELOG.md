@@ -5,9 +5,11 @@ changelog in scryhat-mc-mods. Newest first.
 
 ## 0.3.0
 
-- Poison stacks. Each time something is poisoned adds a dose, with its own speed and time, up to 5 at once. Before, only the
-  highest level and the longest time counted, as they still do for burning. Poison still can't kill.
-- Lingering potions count as one dose however long you stand in them. Areas from other mods can use `Poison.keepPoisoned`.
+- Poison can stack: the new game rule `damagetypes:max_poison_doses` sets how many poisonings hurt at once, each with its own
+  speed and time.
+- It is 1 by default, which works as in the base game. Before, a short Poison II made a long Poison I just as strong for all of
+  its time. Now Poison I continues when Poison II runs out.
+- Areas from other mods can use `Poison.keepPoisoned`, which never stacks. Lingering potions don't either.
 
 ## 0.2.0
 

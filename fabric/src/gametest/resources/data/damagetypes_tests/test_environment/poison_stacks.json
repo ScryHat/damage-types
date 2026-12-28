@@ -1,0 +1,6 @@
+{
+	"type": "minecraft:game_rules",
+	"rules": {
+		"damagetypes:max_poison_doses": 5
+	}
+}

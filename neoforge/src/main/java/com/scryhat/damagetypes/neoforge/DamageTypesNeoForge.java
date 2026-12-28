@@ -5,6 +5,7 @@ import com.scryhat.damagetypes.Frost;
 import com.scryhat.damagetypes.Lightning;
 import com.scryhat.damagetypes.MobResistances;
 import com.scryhat.damagetypes.ModAttributes;
+import com.scryhat.damagetypes.ModGameRules;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.IEventBus;
@@ -27,7 +28,7 @@ public final class DamageTypesNeoForge {
 			Lightning.registerEffects(helper::register);
 		}));
 		modBus.addListener((RegisterEvent event) -> event.register(Registries.GAME_RULE,
-				helper -> Lightning.registerGameRules()));
+				helper -> ModGameRules.register()));
 		// Gives every living entity this mod's attributes, other mods' included.
 		modBus.addListener((EntityAttributeModificationEvent event) -> event.getTypes().forEach(type ->
 				ModAttributes.all().forEach(attribute -> event.add(type, attribute))));

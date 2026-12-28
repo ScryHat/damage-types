@@ -219,16 +219,19 @@ To poison something, give it Minecraft's Poison effect as usual. This mod change
 - It deals `chaos`, so Protection and the Resistance effect no longer reduce it. It still never kills, but `chaos` dealt
   directly can.
 - Other hits can't swallow its damage.
-- It stacks. Each time something is poisoned adds a dose, which hurts at the speed of its own level and runs out by itself.
-  Each deals 0.8 damage a second at level I, 1.7 at II and 2 above that, as in the base game. So two doses of Poison I deal
-  twice as much as one. Players see one effect, with the highest level.
-- At most 5 doses hurt at once. Then a new one replaces the one with the least damage left, if it would deal more.
-- Areas count as one dose together: lingering potions, and whatever uses `Poison.keepPoisoned`.
+- Each time something is poisoned adds a dose, with the speed of its own level and its own time. How many doses hurt at once is
+  up to the game rule `damagetypes:max_poison_doses`, from 1 to 100:
+  - At 1, the default, poison doesn't stack. As in the base game, the highest level hurts, and a longer one takes over again
+    when it runs out.
+  - Above 1, the strongest doses hurt together. `/gamerule damagetypes:max_poison_doses 5` lets five of them stack.
+- Each dose deals 0.8 damage a second at level I, 1.7 at II and 2 above that, as in the base game. Players see one effect, with
+  the highest level.
+- Areas never stack, whatever the game rule says: lingering potions, and whatever uses `Poison.keepPoisoned`.
 - The Poison effect is otherwise the usual one, so milk and honey cure all doses.
 
 ```java
 Poison.keepPoisoned(target, 40, 0);  // for areas: at least 2 seconds of Poison I, safe every tick
-Poison.doses(target);                // 0 to 5
+Poison.doses(level, target);         // how many hurt it now
 ```
 
 What resists poison resists the effect, not the damage. Both attributes are in percent and work anywhere attributes do:

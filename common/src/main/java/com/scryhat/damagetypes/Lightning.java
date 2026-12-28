@@ -155,8 +155,8 @@ public final class Lightning {
 		registry.accept(id("shocked"), shocked);
 	}
 
-	/** For the entrypoints: registers the game rule. */
-	public static void registerGameRules() {
+	/** For {@link ModGameRules}. */
+	static void registerGameRules() {
 		chainsHitAnything = GameRulesInvoker.damagetypes$registerBoolean(DamageKind.MOD_ID + ":lightning_chains_hit_anything",
 				GameRuleCategory.PLAYER, false);
 	}

@@ -2,8 +2,8 @@ package com.scryhat.damagetypes;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.scryhat.damagetypes.mixin.GameRulesInvoker;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
@@ -22,6 +22,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.gamerules.GameRuleCategory;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
@@ -30,9 +32,10 @@ import org.jspecify.annotations.Nullable;
  * How Minecraft's Poison effect works with this mod. To poison something, give it that effect as usual.
  * <ul>
  * <li>It deals {@link DamageKind#CHAOS}, which nothing resists, and never kills. Other hits can't swallow its damage.
- * <li>It stacks, unlike {@link Burning}. Each time something is poisoned adds a dose that hurts at the speed of its level and
- * runs out by itself, up to {@link #MAX_DOSES} at once. Then a new one replaces the one with the least damage left, if it
- * would deal more. Areas count as one dose: lingering potions by themselves, and others with {@link #keepPoisoned}.
+ * <li>Each time something is poisoned adds a dose, with the speed of its level and its own time. Of all doses, only the
+ * strongest hurt at once: as many as the game rule {@code damagetypes:max_poison_doses} says. That is 1 by default, which is
+ * how vanilla works: the highest level hurts, then the longest of the others. Areas count as one dose, however many the rule
+ * allows: lingering potions by themselves, and others with {@link #keepPoisoned}.
  * <li>What resists poison resists the effect. There are two attributes, in percent, for items, effects and mobs:
  * {@code damagetypes:poison_duration_resistance} makes new poison shorter, and at 100 the entity can't be poisoned, which
  * also ends the poison it has. {@code damagetypes:poison_speed_resistance} makes it hurt less often: at 50 half as often,
@@ -56,8 +59,9 @@ public final class Poison {
 	 */
 	private static final int SHORTEST_INTERVAL = 10;
 
-	/** How many doses can hurt at once. */
-	public static final int MAX_DOSES = 5;
+	/** How many doses can hurt at once, from {@link #registerGameRules}. */
+	private static @Nullable GameRule<Integer> maxDoses;
+
 	private static final String SAVED = "damagetypes:poison";
 
 	private final List<Dose> doses = new ArrayList<>();
@@ -82,6 +86,12 @@ public final class Poison {
 	/** Whether this mod makes the entity immune to poison. Vanilla has its own exemptions. */
 	public static boolean isImmune(LivingEntity entity) {
 		return setting(entity, MobResistances.POISON_DURATION) == null && entity.is(IMMUNE) || durationShare(entity) <= 0;
+	}
+
+	/** For {@link ModGameRules}. */
+	static void registerGameRules() {
+		maxDoses = GameRulesInvoker.damagetypes$registerInteger(DamageKind.MOD_ID + ":max_poison_doses",
+				GameRuleCategory.PLAYER, 1, 1, 100);
 	}
 
 	/** For the mixins: whether the entity can be given a poison effect, or null to leave that to vanilla. */
@@ -109,9 +119,11 @@ public final class Poison {
 		}
 	}
 
-	/** How many doses the entity has: 0 if it isn't poisoned. Only the server knows. */
-	public static int doses(LivingEntity entity) {
-		return entity.hasEffect(MobEffects.POISON) ? Math.max(of(entity).doses.size(), 1) : 0;
+	/** How many doses hurt the entity now: 0 if it isn't poisoned. */
+	public static int doses(ServerLevel level, LivingEntity entity) {
+		Poison poison = of(entity);
+		poison.sync(entity);
+		return poison.active(max(level)).size();
 	}
 
 	/**
@@ -120,7 +132,7 @@ public final class Poison {
 	 */
 	public static boolean add(LivingEntity entity, MobEffectInstance added, @Nullable Entity source,
 			Predicate<MobEffectInstance> add) {
-		if (!added.is(MobEffects.POISON) || entity.level().isClientSide() || !entity.canBeAffected(added)) {
+		if (!added.is(MobEffects.POISON) || !(entity.level() instanceof ServerLevel level) || !entity.canBeAffected(added)) {
 			return add.test(added);
 		}
 		Poison poison = of(entity);
@@ -129,34 +141,63 @@ public final class Poison {
 		int ticks = added.mapDuration(left -> (int) Math.clamp(Math.round(left * share), 1, Integer.MAX_VALUE));
 		boolean area = poison.fromArea || source instanceof AreaEffectCloud;
 		Dose dose = new Dose(ticks, added.getAmplifier(), 0, area);
-		Dose replaced = poison.replacedBy(dose);
-		if (area && replaced != null && replaced.area) {
-			dose = new Dose(longest(ticks, replaced.ticks), Math.max(dose.level, replaced.level), replaced.progress, true);
-		} else if (replaced != null && replaced.damageLeft() >= dose.damageLeft()) {
+		int max = max(level);
+		if (poison.isPointless(dose, max)) {
 			return false;
 		}
-		boolean changed = add.test(new MobEffectInstance(MobEffects.POISON, dose.ticks, dose.level, added.isAmbient(),
+		boolean changed = add.test(new MobEffectInstance(MobEffects.POISON, ticks, dose.level, added.isAmbient(),
 				added.isVisible(), added.showIcon()));
 		if (!entity.hasEffect(MobEffects.POISON)) {
 			// Another mod prevented it.
 			return changed;
 		}
-		poison.doses.remove(replaced);
 		poison.doses.add(dose);
-		// Vanilla thinks that nothing happened if what players see stays the same.
-		return changed || !area;
-	}
-
-	/** The dose that has to go for a new one, if any: the one from areas, or without room the one with the least damage left. */
-	private @Nullable Dose replacedBy(Dose added) {
-		if (added.area) {
-			for (Dose dose : doses) {
-				if (dose.area) {
-					return dose;
-				}
+		for (Dose old : List.copyOf(poison.doses)) {
+			if (old != dose && poison.isPointless(old, max)) {
+				poison.doses.remove(old);
+				// Otherwise, poisoning something again and again would never hurt it.
+				dose.progress = Math.max(dose.progress, old.progress);
 			}
 		}
-		return doses.size() < MAX_DOSES ? null : Collections.min(doses, Comparator.comparingDouble(Dose::damageLeft));
+		// Vanilla thinks that nothing happened if what players see stays the same.
+		return changed || !area && poison.active(max).contains(dose);
+	}
+
+	private static int max(ServerLevel level) {
+		return level.getGameRules().get(maxDoses);
+	}
+
+	/** Whether a dose will never hurt, because enough others are at least as strong and last at least as long. */
+	private boolean isPointless(Dose dose, int max) {
+		int others = 0;
+		boolean area = false;
+		for (Dose other : doses) {
+			if (other == dose || other.level < dose.level || !lastsAsLong(other.ticks, dose.ticks)) {
+				continue;
+			}
+			if (!other.area) {
+				others++;
+			} else if (dose.area) {
+				return true;
+			} else {
+				area = true;
+			}
+		}
+		return others + (area ? 1 : 0) >= max;
+	}
+
+	/** The doses that hurt now: the highest levels, then those that last longest, and only one from areas. */
+	private List<Dose> active(int max) {
+		List<Dose> active = new ArrayList<>(doses);
+		active.sort(Comparator.<Dose>comparingInt(dose -> dose.level)
+				.thenComparing((a, b) -> a.ticks == b.ticks ? 0 : lastsAsLong(a.ticks, b.ticks) ? 1 : -1).reversed());
+		boolean[] area = {false};
+		active.removeIf(dose -> {
+			boolean extra = dose.area && area[0];
+			area[0] |= dose.area;
+			return extra;
+		});
+		return active.subList(0, Math.min(max, active.size()));
 	}
 
 	/** For the mixin: called every tick while the entity is poisoned. Returns false to end the poison. */
@@ -168,10 +209,10 @@ public final class Poison {
 		poison.sync(entity);
 		double speed = share(entity, speedResistance(), MobResistances.POISON_SPEED);
 		int damage = 0;
-		for (Dose dose : poison.doses) {
-			damage += dose.tick(speed);
+		for (Dose dose : poison.active(max(level))) {
+			damage += dose.hurt(speed);
 		}
-		poison.doses.removeIf(dose -> dose.ticks == 0);
+		poison.doses.removeIf(Dose::runsOut);
 		boolean poisoned = !poison.doses.isEmpty();
 		// Like vanilla's, it can take the last half heart in part, but never all of it.
 		damage = Math.min(damage, Mth.ceil(entity.getHealth()) - 1);
@@ -215,9 +256,8 @@ public final class Poison {
 		return ((Victim) entity).damagetypes$poison();
 	}
 
-	private static int longest(int ticks, int others) {
-		return ticks == MobEffectInstance.INFINITE_DURATION || others == MobEffectInstance.INFINITE_DURATION
-				? MobEffectInstance.INFINITE_DURATION : Math.max(ticks, others);
+	private static boolean lastsAsLong(int ticks, int others) {
+		return ticks == MobEffectInstance.INFINITE_DURATION || others != MobEffectInstance.INFINITE_DURATION && ticks >= others;
 	}
 
 	/** One poisoning, with its own speed and time. */
@@ -242,25 +282,20 @@ public final class Poison {
 			this.area = area;
 		}
 
-		int interval() {
-			return Math.max(INTERVAL >> level, SHORTEST_INTERVAL);
-		}
-
-		double damageLeft() {
-			return ticks == MobEffectInstance.INFINITE_DURATION ? Double.POSITIVE_INFINITY : (double) ticks / interval();
-		}
-
-		/** Returns the damage to deal now. */
-		int tick(double speed) {
-			if (ticks != MobEffectInstance.INFINITE_DURATION) {
-				ticks--;
-			}
+		/** For every tick in which it hurts. Returns the damage to deal now. */
+		int hurt(double speed) {
+			int interval = Math.max(INTERVAL >> level, SHORTEST_INTERVAL);
 			progress += speed;
-			if (progress < interval()) {
+			if (progress < interval) {
 				return 0;
 			}
-			progress = Math.min(progress - interval(), interval());
+			progress = Math.min(progress - interval, interval);
 			return 1;
+		}
+
+		/** For every tick, also while others hurt instead. */
+		boolean runsOut() {
+			return ticks != MobEffectInstance.INFINITE_DURATION && --ticks <= 0;
 		}
 	}
 

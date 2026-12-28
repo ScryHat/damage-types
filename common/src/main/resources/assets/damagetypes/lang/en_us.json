@@ -1,4 +1,6 @@
 {
+	"gamerule.damagetypes.max_poison_doses": "Poison doses at once",
+	"gamerule.damagetypes.max_poison_doses.description": "How many poisonings can hurt something at the same time. At 1, poison doesn't stack.",
 	"gamerule.damagetypes.lightning_chains_hit_anything": "Lightning damage can jump to anything",
 	"gamerule.damagetypes.lightning_chains_hit_anything.description": "If off, it only jumps to enemies of whoever dealt it, not to animals, villagers or other players.",
 	"damagetypes.kind.physical": "Physical",

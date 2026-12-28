@@ -90,9 +90,9 @@ Nothing resists chaos: no armor, no enchantment, no potion.
 
 It is what the Poison effect deals. Poison still can't kill you, though other chaos damage can.
 
-**Poison stacks.** Every bite, sting or potion adds a dose that hurts at its own speed and runs out by itself, so two doses of
-Poison I hurt twice as much as one. At most 5 count at once. After that, a new dose only replaces a weaker one. Milk cures
-them all.
+**Poison can stack.** Every bite, sting or potion adds a dose that hurts at its own speed and runs out by itself. A game rule
+sets how many can hurt at once. It is 1 by default, which is how the base game works: only the strongest poison counts. At 5,
+five doses of Poison I hurt five times as much as one. Milk cures them all.
 
 Since you can't resist the damage, resisting poison means resisting the effect itself. Gear can make poison:
 
@@ -102,17 +102,16 @@ Since you can't resist the damage, resisting poison means resisting the effect i
 
 ## Shared rules
 
-**Burning doesn't stack, but [poison](#chaos-and-poison) does.** A target has one burn. When it gets another, from anywhere, it
-keeps the highest damage and the longest time left of the two.
+**Burning doesn't stack**, and neither does [poison](#chaos-and-poison) unless a game rule says so. A target has one burn. When
+it gets another, from anywhere, it keeps the highest damage and the longest time left of the two.
 
 **Hits close together all count.** Normally, Minecraft ignores most damage for half a second after a hit. Here, that half
 second is separate for each type and each attacker. A sword that deals physical and frost damage gets both, and two players
 casting at the same target don't cancel each other out.
 
 **Areas on the ground apply the effect, not hits.** Burning ground sets you on fire, an icy patch keeps you chilled, and a
-toxic cloud poisons you. So standing in one keeps the effect going, and it runs out after you leave.
-It never adds up while you stand there: a toxic cloud is one dose of poison. This is advice for mods,
-not something the game enforces.
+toxic cloud poisons you. So standing in one keeps the effect going, and it runs out after you leave. It never
+adds up while you stand there: a toxic cloud is one dose of poison. This is advice for mods, not something the game enforces.
 
 **Server owners decide what mobs resist.** A settings file on the server sets how much any mob, from Minecraft or another
 mod, resists each type: from immune, through half and normal, to taking up to five times the damage. It can name one mob or a
