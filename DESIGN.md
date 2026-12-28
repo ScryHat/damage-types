@@ -7,7 +7,7 @@ jumps between targets, spirit damage steals health.
 It is a library. On its own it changes almost nothing in the game. It is there so that several mods can add ice spells,
 flaming swords or lightning-proof armor that all work together.
 
-**Status (December 2026):** everything under "The types" and "Shared rules" is built and tested, but not released yet. The
+**Status (December 2026):** everything under "The types" and "Shared rules" is in version 0.1.0. The
 ideas under "For later" aren't built. **All numbers are starting points** to be tuned by playing.
 
 One heart is 2 health, and all damage here is in health.
