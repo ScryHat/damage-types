@@ -1,0 +1,28 @@
+{
+	"values": [
+		"damagetypes:physical",
+		"damagetypes:physical_attack",
+		"minecraft:player_attack",
+		"minecraft:mob_attack",
+		"minecraft:mob_attack_no_aggro",
+		"minecraft:spear",
+		"minecraft:mace_smash",
+		"minecraft:arrow",
+		"minecraft:trident",
+		"minecraft:mob_projectile",
+		"minecraft:thrown",
+		"minecraft:wind_charge",
+		"minecraft:spit",
+		"minecraft:sting",
+		"minecraft:cactus",
+		"minecraft:sweet_berry_bush",
+		"minecraft:stalagmite",
+		"minecraft:falling_stalactite",
+		"minecraft:falling_block",
+		"minecraft:falling_anvil",
+		"minecraft:fall",
+		"minecraft:ender_pearl",
+		"minecraft:fly_into_wall",
+		"#minecraft:is_explosion"
+	]
+}

@@ -1,0 +1,16 @@
+{
+	"schemaVersion": 1,
+	"id": "damagetypes_tests",
+	"version": "1.0.0",
+	"name": "Damage Types game tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"com.scryhat.damagetypes.gametest.DamageGameTests"
+		]
+	},
+	"depends": {
+		"damagetypes": "*",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "damagetypes",
+	"version": "${version}",
+	"name": "Damage Types",
+	"description": "Damage types for other mods to build on: physical, fire, poison, frost, lightning, arcane and soul, each with a resistance.",
+	"authors": [
+		"ScryHat"
+	],
+	"contact": {
+		"homepage": "https://github.com/ScryHat/damage-types",
+		"sources": "https://github.com/ScryHat/damage-types"
+	},
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.scryhat.damagetypes.fabric.DamageTypesFabric"
+		]
+	},
+	"mixins": [
+		"damagetypes.mixins.json",
+		"damagetypes-fabric.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=${fabric_loader_version}",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=${java_version}",
+		"fabric-api": ">=${fabric_api_version}"
+	}
+}

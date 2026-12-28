@@ -1,0 +1,7 @@
+{
+	"values": [
+		"damagetypes:fire",
+		"damagetypes:fire_attack",
+		"#minecraft:is_fire"
+	]
+}

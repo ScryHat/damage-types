@@ -1,0 +1,11 @@
+{
+	"values": [
+		"damagetypes:arcane",
+		"damagetypes:arcane_attack",
+		"minecraft:magic",
+		"minecraft:indirect_magic",
+		"minecraft:dragon_breath",
+		"minecraft:sonic_boom",
+		"minecraft:thorns"
+	]
+}

@@ -1,0 +1,7 @@
+{
+	"values": [
+		"damagetypes:frost",
+		"damagetypes:frost_attack",
+		"#minecraft:is_freezing"
+	]
+}

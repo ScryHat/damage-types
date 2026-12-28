@@ -1,0 +1,7 @@
+{
+	"values": [
+		"damagetypes:lightning",
+		"damagetypes:lightning_attack",
+		"#minecraft:is_lightning"
+	]
+}

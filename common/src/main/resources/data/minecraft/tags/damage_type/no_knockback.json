@@ -1,0 +1,11 @@
+{
+	"values": [
+		"damagetypes:physical",
+		"damagetypes:fire",
+		"damagetypes:poison",
+		"damagetypes:frost",
+		"damagetypes:lightning",
+		"damagetypes:arcane",
+		"damagetypes:soul"
+	]
+}

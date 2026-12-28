@@ -1,1 +1,142 @@
 # Damage Types
+
+A Minecraft library mod (26.1 to 26.4, patches included) for **Fabric** and **NeoForge**, built from one codebase with
+[Architectury](https://docs.architectury.dev/) (build tooling only: players don't need Architectury API).
+
+It sorts damage into kinds that other mods can deal, detect and resist. On its own it changes nothing players would
+notice: no mob or item has a resistance until a mod or data pack gives it one.
+
+## The kinds
+
+| Kind | Minecraft's own damage in it | Armor protects |
+|---|---|---|
+| `physical` | Weapons, mob attacks, arrows, explosions, falls, cactus | yes |
+| `fire` | Fire, lava, magma blocks, fireballs | yes |
+| `poison` | The Poison effect | no |
+| `frost` | Powder snow, the Freezing effect | no |
+| `lightning` | Lightning bolts | yes |
+| `arcane` | Harming potions, Evokers, Guardians, dragon's breath, sonic booms, Thorns | no |
+| `soul` | The Wither effect, wither skulls | no |
+
+"Armor protects" is about the damage this mod adds, which follows the closest vanilla damage. Vanilla's own damage types
+keep their rules.
+
+Drowning, starving, suffocating, cramming, the void and `/kill` have no kind, so nothing resists them.
+
+A mod's damage type that isn't in any of the tags below is physical if armor protects against it, and otherwise has no
+kind.
+
+## Data packs and commands
+
+- **Deal it:** `/damage @s 4 damagetypes:frost`. Each kind has two damage types: `damagetypes:<kind>` for damage nobody
+  caused (no knockback), and `damagetypes:<kind>_attack` for attacks.
+- **Resist it:** the attribute `damagetypes:<kind>_resistance` is in percent, from -400 to 100. 25 takes a quarter off,
+  100 is immune, -100 doubles the damage. Works anywhere attributes do: items, effects, enchantments, `/attribute`.
+- **Species:** put entity types in the tags `damagetypes:weak_to/<kind>` (takes 1.5x), `damagetypes:resistant_to/<kind>`
+  (0.5x) or `damagetypes:immune_to/<kind>`. These multiply with the attribute.
+- **Sort other damage types:** add them to the damage type tag `damagetypes:<kind>`, or `damagetypes:untyped` for no
+  kind. If one is in several, a special kind wins over physical.
+
+Resistances apply before armor, shields and enchantments. Vanilla's rules still apply on top: Fire Resistance blocks all
+`fire` damage, and Witches take less `arcane` and `poison`. This mod's
+`frost` isn't vanilla's freezing damage, so Blazes don't take five times as much and the `freeze_damage` game rule doesn't
+turn it off.
+
+## Using it from a mod
+
+```java
+// Deal damage: from an attacker, from a projectile, or from nobody.
+target.hurtServer(level, DamageKind.FROST.source(level, attacker), 4);
+target.hurtServer(level, DamageKind.FROST.source(level, projectile, shooter), 4);
+target.hurtServer(level, DamageKind.FROST.source(level), 4);
+
+// Which kind is this damage? Null if it has none.
+DamageKind kind = DamageKind.of(damageSource);
+
+// Resistances: the attribute, and what damage is multiplied by.
+Holder<Attribute> attribute = Resistances.attribute(DamageKind.FROST);
+float multiplier = Resistances.multiplier(target, DamageKind.FROST);
+```
+
+Minecraft ignores a second hit within half a second unless it is stronger, and then only counts the difference. So
+dealing 3 frost right after a sword's 7 physical does nothing.
+
+To build against it, get the jars from the download catalog in `build.gradle`:
+
+```gradle
+repositories {
+	exclusiveContent {
+		forRepository {
+			ivy {
+				url = 'https://raw.githubusercontent.com/ScryHat/scryhat-mc-mods/main/mods'
+				patternLayout { artifact '[organisation]/[module]/[organisation]_[module]_[classifier]_[revision].[ext]' }
+				metadataSources { artifact() }
+			}
+		}
+		filter { includeGroup 'damagetypes' }
+	}
+}
+
+dependencies {
+	// <Minecraft version>:<mod version>:<loader>. Common code can use the fabric jar.
+	implementation 'damagetypes:26.4:0.1.0:fabric'
+}
+```
+
+Then require it, so that players are told when it is missing. In `fabric.mod.json`:
+
+```json
+"depends": { "damagetypes": ">=0.1.0" }
+```
+
+In `neoforge.mods.toml`:
+
+```toml
+[[dependencies.yourmod]]
+modId = "damagetypes"
+type = "required"
+versionRange = "[0.1.0,)"
+ordering = "AFTER"
+side = "BOTH"
+```
+
+Players install it on both the server and every client.
+
+## Requirements
+- JDK 25 (Eclipse Temurin)
+
+## Layout
+- `common/`: the mod itself. Plain Minecraft code only.
+- `fabric/`: the Fabric entrypoint, `fabric.mod.json` and the game tests (`src/gametest`, not in the release jar).
+- `neoforge/`: the NeoForge entrypoint and `META-INF/neoforge.mods.toml`.
+- `versions/`: a file for each Minecraft version the mod is released for. The code is the same for all of them.
+
+## Build & run
+```
+./gradlew build releaseJars    # release jars, staged in build/release/<MC version>:
+                               #   damagetypes_<MC version>_fabric_<version>.jar
+                               #   damagetypes_<MC version>_neoforge_<version>.jar
+./gradlew :fabric:runClient    # launch Minecraft with the mod on Fabric
+./gradlew :neoforge:runClient  # ... or on NeoForge
+./gradlew :fabric:runGametest  # headless game tests
+.github/neoforge_test.sh       # checks damage and resistances on a NeoForge server
+```
+
+These use Minecraft 26.4. Add e.g. `-Pminecraft=26.2` to any of them for another version.
+
+### Minecraft versions
+Each major Minecraft version has a file in `versions/` with the versions of Minecraft, Fabric Loader, Fabric API and
+NeoForge to build with. Its jars are built for the first release of that version and also run on its patches.
+Add `-Pnewest_patch` to any run command to use the newest patch instead; CI tests both. When a new patch comes out,
+update `minecraft_patches` and the `newest_*` versions in the file. Only if a patch breaks the mod does it need jars of its own.
+
+To support another major version, add a file to `versions/`, and the version to the test matrix in
+`.github/workflows/damagetypes.yml`.
+
+## Releasing
+CI (`.github/workflows/damagetypes.yml`) builds and checks the jars for every Minecraft version on every push and pull
+request that touches the mod. To release, bump `mod_version` in `gradle.properties`, add a `## <version>` section to
+`CHANGELOG.md`, and push to `main`: CI publishes the jars to
+[scryhat-mc-mods](https://github.com/ScryHat/scryhat-mc-mods) and updates its READMEs and `mod.json` there
+(`.github/catalog.py`), creating the mod's page on the first release. Pushes that don't bump the version publish
+nothing. Publishing needs the `SCRYHAT_MODS_TOKEN` secret, a token with Contents write on scryhat-mc-mods only.
