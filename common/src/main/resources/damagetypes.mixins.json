@@ -3,10 +3,8 @@
 	"package": "com.scryhat.damagetypes.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
-		"BaseFireBlockMixin",
 		"EntityMixin",
 		"LivingEntityMixin",
-		"MobMixin",
 		"PoisonMobEffectMixin"
 	],
 	"injectors": {

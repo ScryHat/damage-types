@@ -218,48 +218,43 @@ public class DamageGameTests {
 	}
 
 	@GameTest(maxTicks = 100)
-	public void strongerBurnReplaces(GameTestHelper helper) {
+	public void strongerBurnKeepsTheLongestTime(GameTestHelper helper) {
 		LivingEntity target = spawn(helper, "iron_golem");
-		target.igniteForSeconds(8);
-		Burning.ignite(target, null, 2, 5);
-		Burning.ignite(target, null, 6, 2);
+		Burning.ignite(target, null, 2, 3);
+		Burning.ignite(target, null, 6, 1);
 		helper.runAfterDelay(80, () -> {
-			assertLost(helper, target, 2 * 6);
+			assertLost(helper, target, 3 * 6);
 			helper.succeed();
 		});
 	}
 
-	/** What Fire Aspect does. */
+	/** Vanilla's igniteForSeconds is what Fire Aspect and lava use. */
 	@GameTest(maxTicks = 100)
-	public void vanillaAttackRefreshes(GameTestHelper helper) {
+	public void vanillaFireCounts(GameTestHelper helper) {
+		LivingEntity before = spawn(helper, "iron_golem");
+		before.igniteForSeconds(3);
+		Burning.ignite(before, null, 5, 1);
+		LivingEntity after = spawn(helper, "iron_golem");
+		Burning.ignite(after, null, 5, 1);
+		after.igniteForSeconds(3);
+		helper.runAfterDelay(80, () -> {
+			assertLost(helper, before, 3 * 5);
+			assertLost(helper, after, 3 * 5);
+			helper.succeed();
+		});
+	}
+
+	/** Fire blocks refresh the time every tick, which must not make the burn deal more or less than once a second. */
+	@GameTest(maxTicks = 100)
+	public void standingInFireKeepsItGoing(GameTestHelper helper) {
 		LivingEntity target = spawn(helper, "iron_golem");
 		Burning.ignite(target, null, 5, 1);
-		target.igniteForSeconds(3);
-		helper.runAfterDelay(80, () -> {
-			assertLost(helper, target, 3 * 5);
-			helper.succeed();
-		});
-	}
-
-	/** The burn ends on time, and then what is left of the ordinary fire goes on. */
-	@GameTest(maxTicks = 100)
-	public void surroundingsDoNotRefresh(GameTestHelper helper) {
-		LivingEntity target = spawn(helper, "iron_golem");
-		Burning.ignite(target, null, 5, 1);
-		Burning.bySurroundings(target, () -> target.igniteForSeconds(3));
-		helper.runAfterDelay(80, () -> {
-			assertLost(helper, target, 5 + 2);
-			helper.succeed();
-		});
-	}
-
-	@GameTest(maxTicks = 80)
-	public void standingInFireDoesNotRefresh(GameTestHelper helper) {
-		LivingEntity target = spawn(helper, "cow");
-		Burning.ignite(target, null, 2, 1);
-		BaseFireBlock.fireIgnite(target);
-		helper.runAfterDelay(30, () -> {
-			helper.assertValueEqual(Burning.damagePerSecond(target), 1F, "damage a second");
+		for (int tick = 1; tick <= 50; tick++) {
+			helper.runAfterDelay(tick, () -> BaseFireBlock.fireIgnite(target));
+		}
+		helper.runAfterDelay(50, () -> {
+			helper.assertValueEqual(Burning.damagePerSecond(target), 5F, "damage a second");
+			assertLost(helper, target, 2 * 5);
 			helper.succeed();
 		});
 	}

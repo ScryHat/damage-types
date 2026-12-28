@@ -60,11 +60,6 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt 
 		}
 	}
 
-	@Inject(method = "igniteForTicks", at = @At("HEAD"))
-	private void damagetypes$refreshBurn(int ticks, CallbackInfo ci) {
-		Burning.onVanillaIgnite((LivingEntity) (Object) this, ticks);
-	}
-
 	@Override
 	public Burning damagetypes$burning() {
 		return damagetypes$burning;

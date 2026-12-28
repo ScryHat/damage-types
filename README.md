@@ -80,10 +80,9 @@ own damage keeps Minecraft's rule.
 Burning.ignite(target, attacker, 5, 8);  // 5 damage a second for 8 seconds
 ```
 
-A target has one burn, and the strongest wins. A stronger one replaces it, with its own damage and time. A weaker one
-only refreshes it: the time left becomes at least its own, still at the stronger damage. Minecraft's own fire is a burn
-of 1 a second, so Fire Aspect and other attacks that set fire refresh a stronger burn too. Standing in fire or lava
-doesn't.
+A target has one burn. Whenever it is set on fire again, by anything, it keeps the highest damage and the longest time left
+of the two. Minecraft's own fire counts as 1 a second, so Fire Aspect and standing in fire or lava keep a stronger burn
+going too.
 
 To players it is ordinary fire: same flames, water puts it out, and Fire Protection and Fire Resistance work.
 
