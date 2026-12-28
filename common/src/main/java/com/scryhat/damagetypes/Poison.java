@@ -12,6 +12,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How Minecraft's Poison effect works with this mod. To poison something, give it that effect as usual.
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.ai.attributes.RangedAttribute;
  * also ends the poison it has. {@code damagetypes:poison_speed_resistance} makes it hurt less often: at 50 half as often,
  * and at 100 never. Below 0 they do the opposite.
  * <li>Entity types in the tag {@code damagetypes:immune_to/poison} can't be poisoned, like the ones that vanilla exempts.
+ * {@link MobResistances The server owner's settings} replace both.
  * </ul>
  */
 public final class Poison {
@@ -53,9 +55,20 @@ public final class Poison {
 		return BuiltInRegistries.ATTRIBUTE.wrapAsHolder(SPEED_RESISTANCE);
 	}
 
-	/** Whether a tag or attribute of this mod makes the entity immune to poison. Vanilla has its own exemptions. */
+	/** Whether this mod makes the entity immune to poison. Vanilla has its own exemptions. */
 	public static boolean isImmune(LivingEntity entity) {
-		return entity.is(IMMUNE) || share(entity, durationResistance()) <= 0;
+		return setting(entity, MobResistances.POISON_DURATION) == null && entity.is(IMMUNE) || durationShare(entity) <= 0;
+	}
+
+	/** For the mixins: whether the entity can be given a poison effect, or null to leave that to vanilla. */
+	public static @Nullable Boolean canBePoisoned(LivingEntity entity, MobEffectInstance effect) {
+		if (!effect.is(MobEffects.POISON)) {
+			return null;
+		}
+		if (isImmune(entity)) {
+			return false;
+		}
+		return setting(entity, MobResistances.POISON_DURATION) == null ? null : true;
 	}
 
 	/** For the mixin: what an entity gets when it is given {@code added}. */
@@ -63,7 +76,7 @@ public final class Poison {
 		if (!added.is(MobEffects.POISON) || isImmune(entity)) {
 			return added;
 		}
-		double share = share(entity, durationResistance());
+		double share = durationShare(entity);
 		int duration = added.mapDuration(ticks -> (int) Math.clamp(Math.round(ticks * share), 1, Integer.MAX_VALUE));
 		int level = added.getAmplifier();
 		MobEffectInstance current = entity.getEffect(MobEffects.POISON);
@@ -85,7 +98,7 @@ public final class Poison {
 		}
 		Poison poison = ((Victim) entity).damagetypes$poison();
 		int interval = Math.max(INTERVAL >> amplifier, 1);
-		poison.progress += share(entity, speedResistance());
+		poison.progress += share(entity, speedResistance(), MobResistances.POISON_SPEED);
 		if (poison.progress >= interval) {
 			poison.progress = Math.min(poison.progress - interval, interval);
 			if (entity.getHealth() > 1) {
@@ -95,9 +108,20 @@ public final class Poison {
 		return true;
 	}
 
-	/** What a resistance leaves: 1 at 0 percent and 0 at 100. */
-	private static double share(LivingEntity entity, Holder<Attribute> resistance) {
-		return entity.getAttributes().hasAttribute(resistance) ? 1 - entity.getAttributeValue(resistance) / 100 : 1;
+	private static double durationShare(LivingEntity entity) {
+		return share(entity, durationResistance(), MobResistances.POISON_DURATION);
+	}
+
+	/** What a resistance and the setting for the species leave: 1 at 0 percent and 0 at 100. */
+	private static double share(LivingEntity entity, Holder<Attribute> resistance, String key) {
+		Double setting = setting(entity, key);
+		double species = setting == null ? 1 : 1 - setting / 100;
+		return entity.getAttributes().hasAttribute(resistance)
+				? species * (1 - entity.getAttributeValue(resistance) / 100) : species;
+	}
+
+	private static @Nullable Double setting(LivingEntity entity, String key) {
+		return MobResistances.get(entity.getType(), key);
 	}
 
 	private static Attribute attribute(String name) {

@@ -5,9 +5,13 @@ import com.scryhat.damagetypes.DamageKind;
 import com.scryhat.damagetypes.Frost;
 import com.scryhat.damagetypes.Icicle;
 import com.scryhat.damagetypes.Lightning;
+import com.scryhat.damagetypes.MobResistances;
 import com.scryhat.damagetypes.Poison;
 import com.scryhat.damagetypes.Resistances;
 import com.scryhat.damagetypes.Spirit;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
@@ -398,6 +402,90 @@ public class DamageGameTests {
 			assertLost(helper, resistant, 3);
 			helper.succeed();
 		});
+	}
+
+	@GameTest
+	public void vanillaResistancesStay(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		DamageSources sources = level.damageSources();
+		// Vanilla multiplies this by 5, and this mod's weakness to frost doesn't add to that.
+		assertLoses(helper, still(helper, "blaze", 1), sources.freeze(), 1, 5);
+		assertLoses(helper, still(helper, "blaze", 1), sources.lava(), 4, 0);
+		LivingEntity witch = still(helper, "witch", 1);
+		witch.hurtServer(level, sources.magic(), 10);
+		assertLost(helper, witch, 1.5F);
+		for (String type : new String[] {"spider", "zombie"}) {
+			helper.assertTrue(!still(helper, type, 1).addEffect(new MobEffectInstance(MobEffects.POISON, 100)), type);
+		}
+		helper.succeed();
+	}
+
+	/** Alone in its batch, because the settings are for the whole server. */
+	@GameTest(environment = "damagetypes_tests:settings")
+	public void settingsChangeResistances(GameTestHelper helper) throws IOException {
+		ServerLevel level = helper.getLevel();
+		DamageSources sources = level.damageSources();
+		Path config = Files.createTempDirectory("damagetypes");
+		Path file = config.resolve("damagetypes/mob_resistances.json");
+		MobResistances.load(level.getServer(), config);
+		helper.assertTrue(MobResistances.get(type("blaze"), DamageKind.FIRE) == null, "the new file should be empty");
+		String defaults = Files.readString(config.resolve("damagetypes/default_mob_resistances.json"));
+		for (String line : new String[] {"\"minecraft:blaze\": { \"fire\": 100, \"frost\": -100 }",
+				"\"minecraft:witch\": { \"arcane\": 85 }", "\"minecraft:spider\": { \"poison_duration\": 100 }",
+				"\"minecraft:nautilus\": { \"poison_duration\": 100 }"}) {
+			helper.assertTrue(defaults.contains(line), "missing in the defaults: " + line + "\n" + defaults);
+		}
+		helper.assertTrue(!defaults.contains("minecraft:sheep"), "sheep have no resistances");
+
+		Files.writeString(file, """
+				// A comment
+				{
+					"minecraft:blaze": { "fire": 50, "frost": 0 },
+					"minecraft:sheep": { "fire": 100, "physical": -100, "chaos": 100, "frost": "a lot" },
+					"minecraft:witch": { "arcane": 50 },
+					"minecraft:spider": { "poison_duration": 50 },
+					"minecraft:zombie": { "fire": 25 },
+					"#minecraft:undead": { "poison_duration": 0, "fire": 75 },
+					"minecraft:chicken": { "poison_duration": 100 },
+					"othermod:missing": { "fire": 100 },
+					"#othermod:missing": { "fire": 100 }
+				}
+				""");
+		MobResistances.load(level.getServer(), config);
+		try {
+			LivingEntity blaze = still(helper, "blaze", 1);
+			helper.assertTrue(!blaze.fireImmune(), "blaze still immune to fire");
+			assertLoses(helper, blaze, sources.lava(), 4, 2);
+			assertLoses(helper, still(helper, "blaze", 1), DamageKind.FROST.source(level), 4, 4);
+			assertLoses(helper, still(helper, "blaze", 1), sources.freeze(), 4, 4);
+			LivingEntity sheep = still(helper, "sheep", 1);
+			helper.assertTrue(sheep.fireImmune(), "sheep not immune to fire");
+			assertLoses(helper, sheep, sources.onFire(), 2, 0);
+			assertLoses(helper, sheep, sources.cactus(), 1, 2);
+			assertLoses(helper, still(helper, "sheep", 1), DamageKind.CHAOS.source(level), 4, 4);
+			assertLoses(helper, still(helper, "sheep", 1), DamageKind.FROST.source(level), 4, 4);
+			assertLoses(helper, still(helper, "witch", 1), sources.magic(), 10, 5);
+			// Its own entry wins over the tag's, whatever the order.
+			assertLoses(helper, still(helper, "zombie", 1), sources.onFire(), 4, 3);
+			assertLoses(helper, still(helper, "skeleton", 1), sources.onFire(), 4, 1);
+			MobEffectInstance poison = new MobEffectInstance(MobEffects.POISON, 100);
+			LivingEntity spider = still(helper, "spider", 1);
+			helper.assertTrue(spider.addEffect(poison), "spider can't be poisoned");
+			helper.assertValueEqual(spider.getEffect(MobEffects.POISON).getDuration(), 50, "duration");
+			helper.assertTrue(still(helper, "zombie", 1).addEffect(poison), "zombie can't be poisoned");
+			helper.assertTrue(!still(helper, "chicken", 1).addEffect(poison), "chicken can be poisoned");
+			helper.assertTrue(defaults.equals(Files.readString(config.resolve("damagetypes/default_mob_resistances.json"))),
+					"the defaults changed with the settings");
+
+			Files.writeString(file, "{ oops");
+			MobResistances.load(level.getServer(), config);
+			helper.assertTrue(still(helper, "blaze", 1).fireImmune(), "a broken file should mean defaults");
+			helper.assertValueEqual(Files.readString(file), "{ oops", "a broken file should be kept");
+		} finally {
+			Files.delete(file);
+			MobResistances.load(level.getServer(), config);
+		}
+		helper.succeed();
 	}
 
 	/** An iron golem has 100 health, so damage is percent. */

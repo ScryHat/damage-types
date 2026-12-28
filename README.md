@@ -6,7 +6,7 @@ A Minecraft library mod (26.1 to 26.4, patches included) for **Fabric** and **Ne
 **[Read the design](DESIGN.md)** for what each type does and why, without the code.
 
 It sorts damage into kinds that other mods can deal, detect and resist. On its own it changes little: the
-[Poison](#poison) effect works differently, but no mob or item has a resistance until a mod or data pack gives it one.
+[Poison](#poison) effect works differently, but no mob or item has a resistance until a mod or data pack gives it one, or a server owner [sets it](#settings-for-mobs).
 
 ## The kinds
 
@@ -52,6 +52,47 @@ Resistances apply before armor, shields and enchantments. Vanilla's rules still 
 `fire` damage, and Witches take less `arcane`. This mod's
 `frost` isn't vanilla's freezing damage, so Blazes take double instead of five times as much and the `freeze_damage` game
 rule doesn't turn it off.
+
+## Settings for mobs
+Server owners can set what any mob resists, without a data pack, in `config/damagetypes/mob_resistances.json`. The mod makes
+the file, with an explanation in it, when a server or single-player world first starts. Changes apply on the next start or
+with `/reload`, also to mobs that are already there.
+
+```json
+{
+	"#minecraft:undead": { "poison_duration": 50 },
+	"minecraft:blaze": { "fire": 50, "frost": -200 },
+	"othermod:ice_golem": { "frost": 100, "fire": -100 }
+}
+```
+
+- Mobs go by their id, and groups of them by an entity type tag with `#` in front. A mob's own entry wins over its groups,
+  and later groups over earlier ones.
+- The types are `physical`, `fire`, `frost`, `lightning`, `arcane` and `spirit`, in percent like the attributes: 100 is immune,
+  50 takes half, 0 is normal, -100 takes double. The lowest is -400.
+- For poison, `poison_duration` and `poison_speed` work like the [attributes](#poison) of those names: a `poison_duration` of
+  100 can't be poisoned, and anything less can.
+- A setting replaces what the mob has for that type otherwise, from Minecraft or from the tags above. Attributes still
+  multiply with it.
+- What isn't in the file stays as it is. Mistakes are skipped with a warning in the log, and a file that can't be read counts
+  as empty.
+
+`default_mob_resistances.json`, next to it, lists what mobs have without any settings, other mods' included. It is written
+again at every start and reload, only for reference.
+
+Some of Minecraft's rules can't be set here, because they aren't about a type of damage or aren't a percentage:
+
+- immunity to one thing only: the Wither effect (Wither Skeletons, the Wither), falling, and freezing in powder snow (Polar
+  Bears and Snow Golems, for example)
+- dodging or ignoring projectiles, as Endermen, Breezes and Shulkers do, and what the Wither and the Warden ignore in some states
+- the armor some mobs have, and mobs that water hurts
+- rules that other mods write into their own mobs' code. Their fire immunity can be changed, unless their code overrides that
+  too.
+
+A mob that is fireproof in Minecraft but not in the settings takes fire damage and burns, but players on a dedicated server
+don't see flames on it.
+
+In code, `MobResistances.get(type, kind)` is the setting, or null. `Resistances.multiplier` already includes it.
 
 ## Using it from a mod
 
@@ -221,14 +262,14 @@ repositories {
 
 dependencies {
 	// <Minecraft version>:<mod version>:<loader>. Common code can use the fabric jar.
-	implementation 'damagetypes:26.4:0.1.0:fabric'
+	implementation 'damagetypes:26.4:0.2.0:fabric'
 }
 ```
 
 Then require it, so that players are told when it is missing. In `fabric.mod.json`:
 
 ```json
-"depends": { "damagetypes": ">=0.1.0" }
+"depends": { "damagetypes": ">=0.2.0" }
 ```
 
 In `neoforge.mods.toml`:
@@ -237,7 +278,7 @@ In `neoforge.mods.toml`:
 [[dependencies.yourmod]]
 modId = "damagetypes"
 type = "required"
-versionRange = "[0.1.0,)"
+versionRange = "[0.2.0,)"
 ordering = "AFTER"
 side = "BOTH"
 ```
@@ -264,7 +305,7 @@ for. Each file in `versions/` says which one it uses.
 ./gradlew :fabric:runClient    # launch Minecraft with the mod on Fabric
 ./gradlew :neoforge:runClient  # ... or on NeoForge
 ./gradlew :fabric:runGametest  # headless game tests
-.github/neoforge_test.sh       # checks damage, resistances and frost on a NeoForge server
+.github/neoforge_test.sh       # checks damage, resistances, frost and settings on a NeoForge server
 ```
 
 These use Minecraft 26.4. Add e.g. `-Pminecraft=26.2` to any of them for another version.

@@ -7,7 +7,7 @@ jumps between targets, spirit damage steals health.
 It is a library. On its own it changes almost nothing in the game. It is there so that several mods can add ice spells,
 flaming swords or lightning-proof armor that all work together.
 
-**Status (December 2026):** everything under "The types" and "Shared rules" is in version 0.1.0. The
+**Status (December 2026):** everything under "The types" and "Shared rules" is in version 0.2.0. The
 ideas under "For later" aren't built. **All numbers are starting points** to be tuned by playing.
 
 One heart is 2 health, and all damage here is in health.
@@ -26,7 +26,8 @@ One heart is 2 health, and all damage here is in health.
 
 The resistances are new. Each is a percentage that armor, potions, enchantments or anything else in another mod can give:
 25% takes a quarter off, 100% makes you immune, and a negative one makes you weaker to it. Whole species can be weak (double
-damage), resistant (half) or immune. For now the only ones that are: Blazes, Magma Cubes and Striders are weak to frost.
+damage), resistant (half) or immune. This mod only adds one:
+Blazes, Magma Cubes and Striders are weak to frost. [Server owners can change all of it](#shared-rules).
 Apart from chaos, Minecraft's Protection enchantment and Resistance effect also help against all of them.
 
 ### Physical
@@ -106,6 +107,18 @@ casting at the same target don't cancel each other out.
 **Areas on the ground apply the effect, not hits.** Burning ground sets you on fire, an icy patch keeps you chilled, and a
 toxic cloud poisons you. So standing in one keeps the effect going, and it runs out after you leave. This is advice for mods,
 not something the game enforces.
+
+**Server owners decide what mobs resist.** A settings file on the server sets how much any mob, from Minecraft or another
+mod, resists each type: from immune, through half and normal, to taking up to five times the damage. It can name one mob or a
+whole group, such as all undead. For poison it sets whether a mob can be poisoned, for how long, and how often it hurts.
+There is no setting for chaos, because nothing resists it.
+
+By default nothing is changed, so mobs keep what the game gives them: Blazes are immune to fire, Witches shrug off 85% of
+arcane damage, and undead and spiders can't be poisoned. A second file lists all of these. Any of them can be changed too, so
+a Blaze can be made to burn.
+
+A few of Minecraft's rules can't be set, because they aren't about a type of damage: which mobs can't wither, fall or freeze in
+powder snow, the way Endermen dodge arrows, and mobs' natural armor.
 
 **Other mods can change the numbers.** Gear and enchantments can raise how much an attacker's frost chills, how much their
 lightning varies, shocks and jumps, and how much their spirit damage drains.
