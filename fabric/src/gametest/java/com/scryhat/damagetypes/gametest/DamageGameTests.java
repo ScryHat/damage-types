@@ -22,10 +22,12 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageSources;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -39,6 +41,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -180,16 +184,101 @@ public class DamageGameTests {
 		});
 	}
 
-	@GameTest
-	public void poisonKeepsTheHighestLevelAndLongestTime(GameTestHelper helper) {
-		LivingEntity cow = spawn(helper, "cow");
-		poison(helper, cow, 100, 1, true);
-		poison(helper, cow, 300, 0, true);
-		assertPoison(helper, cow, 300, 1);
-		poison(helper, cow, 50, 2, true);
-		assertPoison(helper, cow, 300, 2);
-		cow.removeEffect(MobEffects.POISON);
-		helper.assertTrue(!cow.hasEffect(MobEffects.POISON), "a hidden poison was left");
+	/** Each dose hurts at its own speed and runs out by itself. */
+	@GameTest(maxTicks = 170)
+	public void poisonStacks(GameTestHelper helper) {
+		LivingEntity cow = spawn(helper, "iron_golem");
+		poison(helper, cow, 50, 1, true);
+		poison(helper, cow, 150, 0, true);
+		poison(helper, cow, 100, 0, true);
+		assertPoison(helper, cow, 50, 1);
+		helper.assertValueEqual(Poison.doses(cow), 3, "doses");
+		LivingEntity cured = spawn(helper, "iron_golem");
+		poison(helper, cured, 150, 0, true);
+		poison(helper, cured, 150, 0, true);
+		cured.removeEffect(MobEffects.POISON);
+		helper.assertTrue(!cured.hasEffect(MobEffects.POISON), "a hidden poison was left");
+		poison(helper, cured, 25, 0, true);
+		helper.assertValueEqual(Poison.doses(cured), 1, "doses after a cure");
+		helper.runAfterDelay(55, () -> {
+			// Level II hurts every 12 ticks.
+			assertLost(helper, cow, 4 + 2 + 2);
+			helper.assertValueEqual(cow.getEffect(MobEffects.POISON).getAmplifier(), 0, "level after the strongest ran out");
+			helper.assertValueEqual(Poison.doses(cow), 2, "doses left");
+			assertLost(helper, cured, 1);
+		});
+		helper.runAfterDelay(160, () -> {
+			assertLost(helper, cow, 4 + 6 + 4);
+			helper.assertTrue(!cow.hasEffect(MobEffects.POISON), "still poisoned");
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 60)
+	public void poisonStacksUpToFiveDoses(GameTestHelper helper) {
+		LivingEntity target = spawn(helper, "iron_golem");
+		for (int i = 0; i < 5; i++) {
+			poison(helper, target, 100, 0, true);
+		}
+		poison(helper, target, 100, 0, false);
+		poison(helper, target, 60, 0, false);
+		// Replaces one: more damage in less time.
+		poison(helper, target, 60, 1, true);
+		helper.assertValueEqual(Poison.doses(target), 5, "doses");
+		LivingEntity weak = spawn(helper, "cow");
+		weak.setHealth(3);
+		for (int i = 0; i < 5; i++) {
+			poison(helper, weak, 100, 0, true);
+		}
+		helper.runAfterDelay(30, () -> {
+			assertLost(helper, target, 4 + 2);
+			helper.assertValueEqual(weak.getHealth(), 1F, "five doses at once killed or didn't hurt");
+			helper.succeed();
+		});
+	}
+
+	/** As in vanilla, no level hurts more than twice a second. */
+	@GameTest(maxTicks = 60)
+	public void highLevelsOfPoison(GameTestHelper helper) {
+		LivingEntity target = spawn(helper, "iron_golem");
+		poison(helper, target, 40, 4, true);
+		helper.runAfterDelay(45, () -> {
+			assertLost(helper, target, 4);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 80)
+	public void areasAreOneDoseOfPoison(GameTestHelper helper) {
+		LivingEntity target = spawn(helper, "iron_golem");
+		poison(helper, target, 100, 0, true);
+		AreaEffectCloud cloud = new AreaEffectCloud(helper.getLevel(), 0, 0, 0);
+		for (int i = 0; i < 50; i++) {
+			helper.runAfterDelay(i, () -> {
+				Poison.keepPoisoned(target, 40, 0);
+				target.addEffect(new MobEffectInstance(MobEffects.POISON, 40), cloud);
+			});
+		}
+		helper.runAfterDelay(55, () -> {
+			helper.assertValueEqual(Poison.doses(target), 2, "doses");
+			// Refreshing doesn't start its 25 ticks over.
+			assertLost(helper, target, 4);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 60)
+	public void dosesOfPoisonAreSaved(GameTestHelper helper) {
+		LivingEntity target = spawn(helper, "iron_golem");
+		for (int i = 0; i < 3; i++) {
+			poison(helper, target, 200, 0, true);
+		}
+		ServerLevel level = helper.getLevel();
+		TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+		target.saveWithoutId(output);
+		LivingEntity loaded = spawn(helper, "iron_golem");
+		loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+		helper.assertValueEqual(Poison.doses(loaded), 3, "doses after loading");
 		helper.succeed();
 	}
 

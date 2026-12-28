@@ -12,7 +12,11 @@ import com.scryhat.damagetypes.Spirit;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -86,6 +90,7 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 		if (self.level() instanceof ServerLevel level) {
 			damagetypes$frost.tick(self, level);
 			damagetypes$burning.tick(level, self);
+			damagetypes$poison.forget(self);
 		}
 	}
 
@@ -113,10 +118,19 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 		}
 	}
 
-	@ModifyVariable(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
-			at = @At("HEAD"), argsOnly = true)
-	private MobEffectInstance damagetypes$addPoison(MobEffectInstance effect) {
-		return Poison.onAdded((LivingEntity) (Object) this, effect);
+	@WrapMethod(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z")
+	private boolean damagetypes$addPoison(MobEffectInstance effect, @Nullable Entity source, Operation<Boolean> add) {
+		return Poison.add((LivingEntity) (Object) this, effect, source, dose -> add.call(dose, source));
+	}
+
+	@Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
+	private void damagetypes$save(ValueOutput output, CallbackInfo ci) {
+		damagetypes$poison.save(output);
+	}
+
+	@Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
+	private void damagetypes$load(ValueInput input, CallbackInfo ci) {
+		damagetypes$poison.load(input);
 	}
 
 	@Override
