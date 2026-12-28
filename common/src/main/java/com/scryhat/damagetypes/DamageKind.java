@@ -26,8 +26,6 @@ public enum DamageKind {
 	PHYSICAL,
 	/** Fire, lava and fireballs. Also vanilla's fire damage: Fire Resistance and Fire Protection work on it. */
 	FIRE,
-	/** The Poison effect. */
-	POISON,
 	/** Powder snow and ice. */
 	FROST,
 	/** Lightning bolts. */
@@ -35,7 +33,9 @@ public enum DamageKind {
 	/** Raw magic: Harming potions, Evokers, Guardians, dragon's breath, the Warden's sonic boom. */
 	ARCANE,
 	/** Life being drained: the Wither effect and wither skulls. */
-	SOUL;
+	SOUL,
+	/** What the Poison effect deals. Nothing resists it: not armor, Protection, the Resistance effect or a resistance. */
+	CHAOS;
 
 	public static final String MOD_ID = "damagetypes";
 
@@ -55,6 +55,11 @@ public enum DamageKind {
 	/** The name shown to players. */
 	public Component displayName() {
 		return Component.translatable("damagetypes.kind." + id);
+	}
+
+	/** Whether {@link Resistances} work on it. */
+	public boolean isResistible() {
+		return this != CHAOS;
 	}
 
 	/** All damage types of this kind, vanilla's and other mods' included. */
@@ -107,12 +112,9 @@ public enum DamageKind {
 		};
 	}
 
-	/**
-	 * For the mixin: what the Poison effect deals. A type of its own, so that it still shares the half second after a hit
-	 * with all other vanilla damage: see {@link HitWindows}.
-	 */
-	public static DamageSource poisonEffect(ServerLevel level) {
-		return source(level, damageType("poison_effect"), null, null);
+	/** What the Poison effect deals: chaos, with a death message about poison, in case another mod lets it kill. */
+	static DamageSource poison(ServerLevel level) {
+		return source(level, damageType("poison"), null, null);
 	}
 
 	private static DamageSource source(ServerLevel level, ResourceKey<DamageType> type, @Nullable Entity direct,

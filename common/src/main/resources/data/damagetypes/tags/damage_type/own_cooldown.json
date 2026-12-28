@@ -4,8 +4,8 @@
 		"damagetypes:physical_attack",
 		"damagetypes:fire",
 		"damagetypes:fire_attack",
-		"damagetypes:poison",
-		"damagetypes:poison_attack",
+		"damagetypes:chaos",
+		"damagetypes:chaos_attack",
 		"damagetypes:frost",
 		"damagetypes:frost_attack",
 		"damagetypes:lightning",
@@ -15,6 +15,7 @@
 		"damagetypes:soul",
 		"damagetypes:soul_attack",
 		"damagetypes:burn",
-		"damagetypes:burn_attack"
+		"damagetypes:burn_attack",
+		"damagetypes:poison"
 	]
 }

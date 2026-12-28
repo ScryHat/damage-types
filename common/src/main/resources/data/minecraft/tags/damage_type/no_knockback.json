@@ -2,12 +2,12 @@
 	"values": [
 		"damagetypes:physical",
 		"damagetypes:fire",
-		"damagetypes:poison",
+		"damagetypes:chaos",
 		"damagetypes:frost",
 		"damagetypes:lightning",
 		"damagetypes:arcane",
 		"damagetypes:soul",
-		"damagetypes:poison_effect",
+		"damagetypes:poison",
 		"damagetypes:burn",
 		"damagetypes:burn_attack"
 	]

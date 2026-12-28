@@ -29,7 +29,7 @@ wait_for() {
 	wait_for '\] cows loaded' 'execute if entity @e[tag=normal] if entity @e[tag=resistant] if entity @e[tag=immune] if entity @e[tag=poisoned] run say cows loaded'
 	sed 's/^\t*//' <<-'COMMANDS'
 		attribute @e[tag=resistant,limit=1] damagetypes:frost_resistance base set 50
-		attribute @e[tag=immune,limit=1] damagetypes:poison_resistance base set 100
+		attribute @e[tag=immune,limit=1] damagetypes:poison_speed_resistance base set 100
 		damage @e[tag=normal,limit=1] 4 damagetypes:frost
 		damage @e[tag=normal,limit=1] 2 damagetypes:fire
 		damage @e[tag=resistant,limit=1] 4 damagetypes:frost

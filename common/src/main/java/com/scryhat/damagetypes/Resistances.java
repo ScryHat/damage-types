@@ -2,7 +2,6 @@ package com.scryhat.damagetypes;
 
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.function.BiConsumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -22,7 +21,8 @@ import net.minecraft.world.entity.ai.attributes.RangedAttribute;
  * <li>Entity type tags for whole species: {@code damagetypes:weak_to/<kind>} (takes 1.5x),
  * {@code resistant_to/<kind>} (0.5x) and {@code immune_to/<kind>}.
  * </ul>
- * It is applied before armor, shields and enchantments.
+ * It is applied before armor, shields and enchantments. Nothing resists {@link DamageKind#CHAOS}, and for the Poison
+ * effect there is {@link Poison}.
  */
 public final class Resistances {
 	private static final double WEAKEST = -400;
@@ -35,6 +35,9 @@ public final class Resistances {
 
 	static {
 		for (DamageKind kind : DamageKind.values()) {
+			if (!kind.isResistible()) {
+				continue;
+			}
 			ATTRIBUTES.put(kind, new RangedAttribute(
 					"attribute.name.damagetypes." + kind.id() + "_resistance", 0, WEAKEST, IMMUNE).setSyncable(true));
 			WEAK.put(kind, tag("weak_to/" + kind.id()));
@@ -43,16 +46,30 @@ public final class Resistances {
 		}
 	}
 
+	/** For {@link ModAttributes}. */
+	static Map<DamageKind, Attribute> attributes() {
+		return ATTRIBUTES;
+	}
+
 	private Resistances() {
 	}
 
-	/** The resistance attribute for a kind. Every living entity has it, at 0 by default. Not before mods are loaded. */
+	/**
+	 * The resistance attribute for a kind. Every living entity has it, at 0 by default. Not before mods are loaded, and not
+	 * for kinds that nothing resists.
+	 */
 	public static Holder<Attribute> attribute(DamageKind kind) {
+		if (!kind.isResistible()) {
+			throw new IllegalArgumentException("Nothing resists " + kind.id());
+		}
 		return BuiltInRegistries.ATTRIBUTE.wrapAsHolder(ATTRIBUTES.get(kind));
 	}
 
 	/** What damage of this kind to the entity is multiplied by: 1 is normal and 0 is immune. */
 	public static float multiplier(LivingEntity entity, DamageKind kind) {
+		if (!kind.isResistible()) {
+			return 1;
+		}
 		if (entity.is(IMMUNE_TO.get(kind))) {
 			return 0;
 		}
@@ -65,12 +82,6 @@ public final class Resistances {
 			multiplier *= 0.5;
 		}
 		return (float) multiplier;
-	}
-
-	/** For the entrypoints: registers the attributes. */
-	public static void register(BiConsumer<Identifier, Attribute> registry) {
-		ATTRIBUTES.forEach((kind, attribute) -> registry.accept(
-				Identifier.fromNamespaceAndPath(DamageKind.MOD_ID, kind.id() + "_resistance"), attribute));
 	}
 
 	private static TagKey<EntityType<?>> tag(String path) {

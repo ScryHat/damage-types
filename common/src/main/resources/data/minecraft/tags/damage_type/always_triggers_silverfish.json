@@ -1,9 +1,9 @@
 {
 	"values": [
-		"damagetypes:poison",
-		"damagetypes:poison_attack",
+		"damagetypes:chaos",
+		"damagetypes:chaos_attack",
 		"damagetypes:arcane",
 		"damagetypes:arcane_attack",
-		"damagetypes:poison_effect"
+		"damagetypes:poison"
 	]
 }

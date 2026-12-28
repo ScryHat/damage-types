@@ -3,8 +3,8 @@
 A Minecraft library mod (26.1 to 26.4, patches included) for **Fabric** and **NeoForge**, built from one codebase with
 [Architectury](https://docs.architectury.dev/) (build tooling only: players don't need Architectury API).
 
-It sorts damage into kinds that other mods can deal, detect and resist. On its own it changes nothing players would
-notice: no mob or item has a resistance until a mod or data pack gives it one.
+It sorts damage into kinds that other mods can deal, detect and resist. On its own it changes little: the
+[Poison](#poison) effect works differently, but no mob or item has a resistance until a mod or data pack gives it one.
 
 ## The kinds
 
@@ -12,14 +12,17 @@ notice: no mob or item has a resistance until a mod or data pack gives it one.
 |---|---|---|
 | `physical` | Weapons, mob attacks, arrows, explosions, falls, cactus | yes |
 | `fire` | Fire, lava, magma blocks, fireballs | yes |
-| `poison` | The Poison effect | no |
 | `frost` | Powder snow, the Freezing effect | no |
 | `lightning` | Lightning bolts | yes |
 | `arcane` | Harming potions, Evokers, Guardians, dragon's breath, sonic booms, Thorns | no |
 | `soul` | The Wither effect, wither skulls | no |
+| `chaos` | The Poison effect | no, and nothing else does either |
 
 "Armor protects" is about the damage this mod adds, which follows the closest vanilla damage. Vanilla's own damage types
 keep their rules.
+
+Nothing resists `chaos`: not armor, Protection, the Resistance effect or the resistances below. There is no poison damage:
+poison is an effect that deals `chaos` (see [Poison](#poison)).
 
 Drowning, starving, suffocating, cramming, the void and `/kill` have no kind, so nothing resists them.
 
@@ -32,13 +35,17 @@ kind.
   caused (no knockback), and `damagetypes:<kind>_attack` for attacks.
 - **Resist it:** the attribute `damagetypes:<kind>_resistance` is in percent, from -400 to 100. 25 takes a quarter off,
   100 is immune, -100 doubles the damage. Works anywhere attributes do: items, effects, enchantments, `/attribute`.
+- **Resist poison:** the attributes `damagetypes:poison_duration_resistance` and `damagetypes:poison_speed_resistance`, and the
+  entity type tag `damagetypes:immune_to/poison`. See [Poison](#poison).
 - **Species:** put entity types in the tags `damagetypes:weak_to/<kind>` (takes 1.5x), `damagetypes:resistant_to/<kind>`
   (0.5x) or `damagetypes:immune_to/<kind>`. These multiply with the attribute.
 - **Sort other damage types:** add them to the damage type tag `damagetypes:<kind>`, or `damagetypes:untyped` for no
   kind. If one is in several, a special kind wins over physical.
 
+There is no attribute or species tag for `chaos`.
+
 Resistances apply before armor, shields and enchantments. Vanilla's rules still apply on top: Fire Resistance blocks all
-`fire` damage, and Witches take less `arcane` and `poison`. This mod's
+`fire` damage, and Witches take less `arcane`. This mod's
 `frost` isn't vanilla's freezing damage, so Blazes don't take five times as much and the `freeze_damage` game rule doesn't
 turn it off.
 
@@ -85,6 +92,35 @@ of the two. Minecraft's own fire counts as 1 a second, so Fire Aspect and standi
 going too.
 
 To players it is ordinary fire: same flames, water puts it out, and Fire Protection and Fire Resistance work.
+
+### Poison
+To poison something, give it Minecraft's Poison effect as usual. This mod changes how it works, for all poison:
+
+- It deals `chaos`, so Protection and the Resistance effect no longer reduce it. It still never kills, but `chaos` dealt
+  directly can.
+- Other hits can't swallow its damage.
+- Poisoning something again keeps the highest level and the longest time left, like burning.
+
+What resists poison resists the effect, not the damage. Both attributes are in percent and work anywhere attributes do:
+
+- `damagetypes:poison_duration_resistance` (`Poison.durationResistance()`) makes new poison shorter. At 100 the entity can't
+  be poisoned, and poison it already has ends.
+- `damagetypes:poison_speed_resistance` (`Poison.speedResistance()`) makes poison hurt less often: half as often at 50, never
+  at 100.
+
+Species in the entity type tag `damagetypes:immune_to/poison` can't be poisoned, like the ones Minecraft exempts (undead
+and spiders). They do take `chaos` damage.
+
+### Areas on the ground
+A lingering area, such as the fire a fireball leaves behind, should apply the lingering effect of its kind and keep
+refreshing it, instead of dealing hits: `Burning.ignite` for fire, the Poison effect for poison.
+
+- The fireball's hit and its area don't compete: a burn never shares its half second with fire hits.
+- Standing in it keeps the effect going, and leaving lets it run out.
+- Overlapping areas don't add up, because the highest damage and longest time win.
+
+It is safe to apply these every tick. This is advice, not a rule the mod enforces: an area that has to hit can still deal
+damage as usual, at most twice a second for each kind and attacker.
 
 ### Setup
 To build against it, get the jars from the download catalog in `build.gradle`:

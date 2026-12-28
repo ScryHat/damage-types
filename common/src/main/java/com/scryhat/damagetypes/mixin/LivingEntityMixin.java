@@ -5,9 +5,12 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.scryhat.damagetypes.Burning;
 import com.scryhat.damagetypes.DamageKind;
 import com.scryhat.damagetypes.HitWindows;
+import com.scryhat.damagetypes.Poison;
 import com.scryhat.damagetypes.Resistances;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,9 +21,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Applies {@link Resistances}, {@link HitWindows} and {@link Burning}. */
+/** Applies {@link Resistances}, {@link HitWindows}, {@link Burning} and {@link Poison}. */
 @Mixin(LivingEntity.class)
-abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt {
+abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt, Poison.Victim {
 	@Shadow
 	protected float lastHurt;
 
@@ -29,6 +32,9 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt 
 
 	@Unique
 	private final HitWindows damagetypes$hitWindows = new HitWindows();
+
+	@Unique
+	private final Poison damagetypes$poison = new Poison();
 
 	/** Immune entities don't flinch, like Blazes in fire. */
 	@Inject(method = "isInvulnerableTo", at = @At("HEAD"), cancellable = true)
@@ -58,6 +64,24 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt 
 		if (self.level() instanceof ServerLevel level) {
 			damagetypes$burning.tick(level, self);
 		}
+	}
+
+	@Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)
+	private void damagetypes$immuneToPoison(MobEffectInstance effect, CallbackInfoReturnable<Boolean> cir) {
+		if (effect.is(MobEffects.POISON) && Poison.isImmune((LivingEntity) (Object) this)) {
+			cir.setReturnValue(false);
+		}
+	}
+
+	@ModifyVariable(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
+			at = @At("HEAD"), argsOnly = true)
+	private MobEffectInstance damagetypes$addPoison(MobEffectInstance effect) {
+		return Poison.onAdded((LivingEntity) (Object) this, effect);
+	}
+
+	@Override
+	public Poison damagetypes$poison() {
+		return damagetypes$poison;
 	}
 
 	@Override

@@ -2,9 +2,13 @@ package com.scryhat.damagetypes.gametest;
 
 import com.scryhat.damagetypes.Burning;
 import com.scryhat.damagetypes.DamageKind;
+import com.scryhat.damagetypes.Poison;
 import com.scryhat.damagetypes.Resistances;
+import java.util.Arrays;
+import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -13,9 +17,13 @@ import net.minecraft.world.damagesource.DamageSources;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.phys.Vec3;
@@ -26,6 +34,9 @@ import org.jspecify.annotations.Nullable;
  * Cows are immune.
  */
 public class DamageGameTests {
+	private static final List<DamageKind> RESISTIBLE =
+			Arrays.stream(DamageKind.values()).filter(DamageKind::isResistible).toList();
+
 	@GameTest
 	public void vanillaDamageHasAKind(GameTestHelper helper) {
 		DamageSources sources = helper.getLevel().damageSources();
@@ -62,7 +73,7 @@ public class DamageGameTests {
 	@GameTest
 	public void attributeResists(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		for (DamageKind kind : DamageKind.values()) {
+		for (DamageKind kind : RESISTIBLE) {
 			for (int[] test : new int[][] {{25, 3}, {-100, 8}, {100, 0}}) {
 				LivingEntity target = spawn(helper, "spider");
 				target.getAttribute(Resistances.attribute(kind)).setBaseValue(test[0]);
@@ -92,7 +103,7 @@ public class DamageGameTests {
 
 	@GameTest
 	public void playersHaveResistances(GameTestHelper helper) {
-		for (DamageKind kind : DamageKind.values()) {
+		for (DamageKind kind : RESISTIBLE) {
 			helper.assertTrue(helper.makeMockPlayer(GameType.SURVIVAL)
 					.getAttribute(Resistances.attribute(kind)) != null, "player has no " + kind + " resistance");
 		}
@@ -102,40 +113,109 @@ public class DamageGameTests {
 	@GameTest
 	public void untypedDamageIsNotResisted(GameTestHelper helper) {
 		LivingEntity target = spawn(helper, "spider");
-		for (DamageKind kind : DamageKind.values()) {
+		for (DamageKind kind : RESISTIBLE) {
 			target.getAttribute(Resistances.attribute(kind)).setBaseValue(100);
 		}
 		assertLoses(helper, target, helper.getLevel().damageSources().drown(), 4, 4);
 		helper.succeed();
 	}
 
-	/** Poison's damage in vanilla is indistinguishable from other magic. */
-	@GameTest(maxTicks = 60)
-	public void poisonEffectDealsPoison(GameTestHelper helper) {
-		LivingEntity resistsArcane = spawn(helper, "pig");
-		resistsArcane.getAttribute(Resistances.attribute(DamageKind.ARCANE)).setBaseValue(100);
-		LivingEntity resistsPoison = spawn(helper, "pig");
-		resistsPoison.getAttribute(Resistances.attribute(DamageKind.POISON)).setBaseValue(100);
-		for (LivingEntity pig : new LivingEntity[] {resistsArcane, resistsPoison}) {
-			pig.addEffect(new MobEffectInstance(MobEffects.POISON, 200));
-		}
-		helper.runAfterDelay(40, () -> {
-			helper.assertTrue(resistsArcane.getHealth() < resistsArcane.getMaxHealth(), "poison did nothing");
-			helper.assertValueEqual(resistsPoison.getHealth(), resistsPoison.getMaxHealth(), "health with poison resistance");
+	/** Not armor, the Resistance effect, Protection or a tag either. */
+	@GameTest
+	public void nothingResistsChaos(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity attacker = spawn(helper, "spider");
+		// Skeletons can't be poisoned, but chaos hurts them. For the tests they are in resistant_to/chaos.
+		LivingEntity target = spawn(helper, "skeleton");
+		target.getAttribute(Attributes.ARMOR).setBaseValue(20);
+		target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 200, 4));
+		ItemStack chestplate = new ItemStack(Items.DIAMOND_CHESTPLATE);
+		chestplate.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+				.getOrThrow(Enchantments.PROTECTION), 4);
+		target.setItemSlot(EquipmentSlot.CHEST, chestplate);
+		assertLoses(helper, target, DamageKind.CHAOS.source(level), 4, 4);
+		assertLoses(helper, target, DamageKind.CHAOS.source(level, attacker), 4, 4);
+		assertLoses(helper, target, DamageKind.CHAOS.source(level, attacker), 40, 12);
+		helper.assertTrue(target.isDeadOrDying(), "chaos can't kill");
+		helper.succeed();
+	}
+
+	/** Poison I hurts every 25 ticks, as in vanilla, and hits in between don't get in the way. */
+	@GameTest(maxTicks = 140)
+	public void poison(GameTestHelper helper) {
+		poison(helper, spawn(helper, "skeleton"), 100, 0, false);
+		LivingEntity cow = spawn(helper, "cow");
+		poison(helper, cow, 100, 0, true);
+		helper.runAfterDelay(20, () -> assertLoses(helper, cow, helper.getLevel().damageSources().generic(), 3, 3));
+		helper.runAfterDelay(115, () -> {
+			assertLost(helper, cow, 3 + 4);
+			helper.assertTrue(!cow.hasEffect(MobEffects.POISON), "still poisoned");
 			helper.succeed();
 		});
 	}
 
 	@GameTest(maxTicks = 80)
 	public void poisonNeverKills(GameTestHelper helper) {
-		LivingEntity pig = spawn(helper, "pig");
-		pig.getAttribute(Resistances.attribute(DamageKind.POISON)).setBaseValue(-400);
-		pig.setHealth(1.5F);
-		pig.addEffect(new MobEffectInstance(MobEffects.POISON, 200, 2));
+		LivingEntity cow = spawn(helper, "cow");
+		cow.setHealth(1.5F);
+		poison(helper, cow, 200, 2, true);
 		helper.runAfterDelay(60, () -> {
-			helper.assertTrue(pig.isAlive() && pig.getHealth() < 1.5F, "health left: " + pig.getHealth());
+			helper.assertValueEqual(cow.getHealth(), 0.5F, "health");
 			helper.succeed();
 		});
+	}
+
+	@GameTest
+	public void poisonKeepsTheHighestLevelAndLongestTime(GameTestHelper helper) {
+		LivingEntity cow = spawn(helper, "cow");
+		poison(helper, cow, 100, 1, true);
+		poison(helper, cow, 300, 0, true);
+		assertPoison(helper, cow, 300, 1);
+		poison(helper, cow, 50, 2, true);
+		assertPoison(helper, cow, 300, 2);
+		cow.removeEffect(MobEffects.POISON);
+		helper.assertTrue(!cow.hasEffect(MobEffects.POISON), "a hidden poison was left");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 140)
+	public void poisonResistance(GameTestHelper helper) {
+		LivingEntity shorter = spawn(helper, "cow");
+		shorter.getAttribute(Poison.durationResistance()).setBaseValue(75);
+		poison(helper, shorter, 200, 0, true);
+		assertPoison(helper, shorter, 50, 0);
+
+		LivingEntity slower = spawn(helper, "cow");
+		slower.getAttribute(Poison.speedResistance()).setBaseValue(50);
+		poison(helper, slower, 100, 0, true);
+		assertPoison(helper, slower, 100, 0);
+
+		LivingEntity immune = spawn(helper, "cow");
+		poison(helper, immune, 100, 0, true);
+		immune.getAttribute(Poison.durationResistance()).setBaseValue(100);
+		poison(helper, immune, 100, 0, false);
+		// For the tests, Pigs are in immune_to/poison.
+		poison(helper, spawn(helper, "pig"), 100, 0, false);
+
+		helper.runAfterDelay(5, () ->
+				helper.assertTrue(!immune.hasEffect(MobEffects.POISON), "immunity didn't end the poison"));
+		helper.runAfterDelay(115, () -> {
+			assertLost(helper, shorter, 2);
+			assertLost(helper, slower, 2);
+			assertLost(helper, immune, 0);
+			helper.succeed();
+		});
+	}
+
+	private static void poison(GameTestHelper helper, LivingEntity target, int ticks, int level, boolean works) {
+		boolean added = target.addEffect(new MobEffectInstance(MobEffects.POISON, ticks, level));
+		helper.assertValueEqual(added, works, target + " poisoned");
+	}
+
+	private static void assertPoison(GameTestHelper helper, LivingEntity target, int ticks, int level) {
+		MobEffectInstance poison = target.getEffect(MobEffects.POISON);
+		helper.assertValueEqual(poison.getDuration(), ticks, "time left");
+		helper.assertValueEqual(poison.getAmplifier(), level, "level");
 	}
 
 	@GameTest
@@ -255,6 +335,29 @@ public class DamageGameTests {
 		helper.runAfterDelay(50, () -> {
 			helper.assertValueEqual(Burning.damagePerSecond(target), 5F, "damage a second");
 			assertLost(helper, target, 2 * 5);
+			helper.succeed();
+		});
+	}
+
+	/** A fireball and the fire it leaves behind, from the same caster. */
+	@GameTest(maxTicks = 80)
+	public void burnAndFireHitsDoNotCompete(GameTestHelper helper) {
+		LivingEntity caster = spawn(helper, "spider");
+		LivingEntity target = spawn(helper, "iron_golem");
+		for (int tick = 1; tick <= 40; tick++) {
+			helper.runAfterDelay(tick, () -> Burning.ignite(target, caster, 5, 1));
+		}
+		// Just before the burn deals its damage, and just after.
+		for (int tick : new int[] {18, 38}) {
+			helper.runAfterDelay(tick, () ->
+					assertLoses(helper, target, DamageKind.FIRE.source(helper.getLevel(), caster), 8, 8));
+		}
+		helper.runAfterDelay(24, () -> {
+			assertLost(helper, target, 8 + 5);
+			assertLoses(helper, target, DamageKind.FIRE.source(helper.getLevel(), caster), 9, 1);
+		});
+		helper.runAfterDelay(44, () -> {
+			assertLost(helper, target, 8 + 5 + 1 + 8 + 5);
 			helper.succeed();
 		});
 	}

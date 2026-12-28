@@ -1,6 +1,6 @@
 package com.scryhat.damagetypes.fabric;
 
-import com.scryhat.damagetypes.Resistances;
+import com.scryhat.damagetypes.ModAttributes;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,7 +18,7 @@ public final class DamageTypesFabric implements ModInitializer {
 	public static void registerAttributes() {
 		if (!registered) {
 			registered = true;
-			Resistances.register((id, attribute) -> Registry.register(BuiltInRegistries.ATTRIBUTE, id, attribute));
+			ModAttributes.register((id, attribute) -> Registry.register(BuiltInRegistries.ATTRIBUTE, id, attribute));
 		}
 	}
 }
