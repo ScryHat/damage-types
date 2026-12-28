@@ -12,8 +12,8 @@
 		"damagetypes:lightning_attack",
 		"damagetypes:arcane",
 		"damagetypes:arcane_attack",
-		"damagetypes:soul",
-		"damagetypes:soul_attack",
+		"damagetypes:spirit",
+		"damagetypes:spirit_attack",
 		"damagetypes:burn",
 		"damagetypes:burn_attack",
 		"damagetypes:poison"

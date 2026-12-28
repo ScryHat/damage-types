@@ -19,6 +19,14 @@ public final class ModAttributes {
 		ATTRIBUTES.put("poison_speed_resistance", Poison.SPEED_RESISTANCE);
 		ATTRIBUTES.put("frozen", Frost.FROZEN);
 		ATTRIBUTES.put("chill_strength", Frost.CHILL_STRENGTH);
+		ATTRIBUTES.put("lightning_min_damage", Lightning.MIN_DAMAGE);
+		ATTRIBUTES.put("lightning_max_damage", Lightning.MAX_DAMAGE);
+		ATTRIBUTES.put("shock_strength", Lightning.SHOCK_STRENGTH);
+		ATTRIBUTES.put("chain_chance", Lightning.CHAIN_CHANCE);
+		ATTRIBUTES.put("chain_range", Lightning.CHAIN_RANGE);
+		ATTRIBUTES.put("chain_jumps", Lightning.CHAIN_JUMPS);
+		ATTRIBUTES.put("spirit_drain", Spirit.DRAIN);
+		ATTRIBUTES.put("spirit_drain_limit", Spirit.DRAIN_LIMIT);
 	}
 
 	private ModAttributes() {

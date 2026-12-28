@@ -1,6 +1,7 @@
 package com.scryhat.damagetypes.fabric;
 
 import com.scryhat.damagetypes.Frost;
+import com.scryhat.damagetypes.Lightning;
 import com.scryhat.damagetypes.ModAttributes;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.Registry;
@@ -13,6 +14,7 @@ public final class DamageTypesFabric implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		registerAttributes();
+		Lightning.registerEffects((id, effect) -> Registry.register(BuiltInRegistries.MOB_EFFECT, id, effect));
 		Frost.registerEffects((id, effect) -> Registry.register(BuiltInRegistries.MOB_EFFECT, id, effect));
 	}
 

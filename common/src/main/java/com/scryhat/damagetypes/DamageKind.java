@@ -33,7 +33,7 @@ public enum DamageKind {
 	/** Raw magic: Harming potions, Evokers, Guardians, dragon's breath, the Warden's sonic boom. */
 	ARCANE,
 	/** Life being drained: the Wither effect and wither skulls. */
-	SOUL,
+	SPIRIT,
 	/** What the Poison effect deals. Nothing resists it: not armor, Protection, the Resistance effect or a resistance. */
 	CHAOS;
 

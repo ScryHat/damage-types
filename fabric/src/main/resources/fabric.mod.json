@@ -3,7 +3,7 @@
 	"id": "damagetypes",
 	"version": "${version}",
 	"name": "Damage Types",
-	"description": "Damage types for other mods to build on: physical, fire, frost, lightning, arcane, soul and chaos, with resistances.",
+	"description": "Damage types for other mods to build on: physical, fire, frost, lightning, arcane, spirit and chaos, with resistances.",
 	"authors": [
 		"ScryHat"
 	],

@@ -4,8 +4,10 @@ import com.scryhat.damagetypes.Burning;
 import com.scryhat.damagetypes.DamageKind;
 import com.scryhat.damagetypes.Frost;
 import com.scryhat.damagetypes.Icicle;
+import com.scryhat.damagetypes.Lightning;
 import com.scryhat.damagetypes.Poison;
 import com.scryhat.damagetypes.Resistances;
+import com.scryhat.damagetypes.Spirit;
 import java.util.Arrays;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -13,6 +15,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageSources;
@@ -22,6 +25,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
@@ -53,7 +57,7 @@ public class DamageGameTests {
 		assertKind(helper, sources.freeze(), DamageKind.FROST);
 		assertKind(helper, sources.lightningBolt(), DamageKind.LIGHTNING);
 		assertKind(helper, sources.magic(), DamageKind.ARCANE);
-		assertKind(helper, sources.wither(), DamageKind.SOUL);
+		assertKind(helper, sources.wither(), DamageKind.SPIRIT);
 		assertKind(helper, sources.drown(), null);
 		assertKind(helper, sources.starve(), null);
 		assertKind(helper, sources.genericKill(), null);
@@ -64,6 +68,8 @@ public class DamageGameTests {
 	public void eachKindDealsItsOwnDamage(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		LivingEntity attacker = spawn(helper, "spider");
+		// So that it can drain with spirit damage.
+		attacker.setHealth(1);
 		for (DamageKind kind : DamageKind.values()) {
 			for (DamageSource source : new DamageSource[] {kind.source(level), kind.source(level, attacker)}) {
 				assertKind(helper, source, kind);
@@ -515,6 +521,169 @@ public class DamageGameTests {
 		helper.succeed();
 	}
 
+	@GameTest
+	public void lightningDamageVaries(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity attacker = still(helper, "zombie", 1);
+		attacker.getAttribute(Lightning.chainChance()).setBaseValue(0);
+		float least = 100;
+		float most = 0;
+		for (int i = 0; i < 60; i++) {
+			LivingEntity golem = still(helper, "iron_golem", 1);
+			golem.hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 20);
+			float lost = golem.getMaxHealth() - golem.getHealth();
+			helper.assertTrue(lost >= 10 && lost <= 30, "dealt " + lost);
+			least = Math.min(least, lost);
+			most = Math.max(most, lost);
+			golem.discard();
+		}
+		helper.assertTrue(least < 14 && most > 26, "only from " + least + " to " + most);
+		LivingEntity golem = still(helper, "iron_golem", 1);
+		golem.hurtServer(level, level.damageSources().lightningBolt(), 20);
+		assertLost(helper, golem, 20);
+		helper.assertTrue(!golem.hasEffect(Lightning.shockedEffect()), "a lightning bolt shocked");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void shockAddsToTheNextDirectHit(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity attacker = lightningAttacker(helper);
+		LivingEntity golem = still(helper, "iron_golem", 1);
+		golem.hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 10);
+		assertLost(helper, golem, 10);
+		// Not used up by damage over time or a fall, nor by a hit that something else swallowed.
+		golem.hurtServer(level, burn(level), 4);
+		golem.hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 1);
+		assertLost(helper, golem, 14);
+		helper.assertTrue(golem.hasEffect(Lightning.shockedEffect()), "the shock was used up");
+		golem.hurtServer(level, DamageKind.FROST.source(level, attacker), 8);
+		assertLost(helper, golem, 24);
+		helper.assertTrue(!golem.hasEffect(Lightning.shockedEffect()), "the shock wasn't used up");
+		golem.hurtServer(level, DamageKind.CHAOS.source(level, attacker), 8);
+		assertLost(helper, golem, 32);
+
+		attacker.getAttribute(Lightning.shockStrength()).setBaseValue(100);
+		Lightning.shock(golem, attacker);
+		Lightning.shock(golem, null);
+		golem.hurtServer(level, DamageKind.FIRE.source(level, attacker), 5);
+		assertLost(helper, golem, 42);
+		helper.succeed();
+	}
+
+	/** Five in a row, 2 blocks apart: each jump goes to the nearest that wasn't hit, and there are two. */
+	@GameTest
+	public void lightningChains(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity attacker = lightningAttacker(helper);
+		LivingEntity[] golems = new LivingEntity[5];
+		for (int i = 0; i < golems.length; i++) {
+			golems[i] = still(helper, "cow", 1 + 2 * i);
+			golems[i].getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+			golems[i].setHealth(100);
+		}
+		attacker.getAttribute(Lightning.chainChance()).setBaseValue(100);
+		golems[0].hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 20);
+		float[] expected = {20, 10, 5, 0, 0};
+		for (int i = 0; i < golems.length; i++) {
+			assertLost(helper, golems[i], expected[i]);
+		}
+		helper.assertTrue(golems[2].hasEffect(Lightning.shockedEffect()), "jumps should shock");
+		assertLost(helper, attacker, 0);
+
+		attacker.getAttribute(Lightning.chainRange()).setBaseValue(1);
+		golems[4].hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 20);
+		assertLost(helper, golems[4], 20);
+		assertLost(helper, golems[3], 0);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void lightningSparesPets(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity attacker = lightningAttacker(helper);
+		attacker.getAttribute(Lightning.chainChance()).setBaseValue(100);
+		LivingEntity target = still(helper, "iron_golem", 1);
+		TamableAnimal wolf = (TamableAnimal) still(helper, "wolf", 2);
+		wolf.setOwner(attacker);
+		LivingEntity armorStand = (LivingEntity) helper.spawn(type("armor_stand"), 2, 2, 2);
+		target.hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 4);
+		assertLost(helper, wolf, 0);
+		assertLost(helper, armorStand, 0);
+		assertLost(helper, attacker, 0);
+		wolf.setOwnerReference(null);
+		LivingEntity second = still(helper, "iron_golem", 3);
+		second.hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 4);
+		helper.assertTrue(wolf.getHealth() < wolf.getMaxHealth(), "only pets should be spared");
+		helper.succeed();
+	}
+
+	/** Always deals exactly its damage, and never chains. */
+	private static LivingEntity lightningAttacker(GameTestHelper helper) {
+		LivingEntity attacker = still(helper, "zombie", 1);
+		attacker.getAttribute(Lightning.minDamage()).setBaseValue(100);
+		attacker.getAttribute(Lightning.maxDamage()).setBaseValue(100);
+		attacker.getAttribute(Lightning.chainChance()).setBaseValue(0);
+		return attacker;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static LivingEntity still(GameTestHelper helper, String type, int x) {
+		return helper.spawnWithNoFreeWill((EntityType<? extends Mob>) type(type), x, 2, 1);
+	}
+
+	private static DamageSource burn(ServerLevel level) {
+		return new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(ResourceKey.create(
+				Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath(DamageKind.MOD_ID, "burn"))));
+	}
+
+	@GameTest(maxTicks = 60)
+	public void spiritDrains(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity attacker = still(helper, "iron_golem", 1);
+		attacker.setHealth(50);
+		LivingEntity[] cows = {still(helper, "cow", 1), still(helper, "cow", 2), still(helper, "cow", 1)};
+		// Heals 20% of what it takes, which is only half with a resistance.
+		cows[0].getAttribute(Resistances.attribute(DamageKind.SPIRIT)).setBaseValue(50);
+		cows[0].hurtServer(level, DamageKind.SPIRIT.source(level, attacker), 8);
+		assertLost(helper, cows[0], 4);
+		assertHealth(helper, attacker, 50.8F);
+		// 2 a second at most, from all targets together, so only 6 more damage now.
+		cows[1].hurtServer(level, DamageKind.SPIRIT.source(level, attacker), 1000);
+		assertLost(helper, cows[1], 6);
+		assertHealth(helper, attacker, 52);
+		cows[2].hurtServer(level, DamageKind.SPIRIT.source(level, attacker), 5);
+		assertLost(helper, cows[2], 0);
+		helper.runAfterDelay(21, () -> {
+			for (String type : new String[] {"zombie", "iron_golem"}) {
+				LivingEntity undrainable = still(helper, type, 2);
+				undrainable.hurtServer(level, DamageKind.SPIRIT.source(level, attacker), 5);
+				assertLost(helper, undrainable, 0);
+			}
+			cows[2].hurtServer(level, level.damageSources().mobAttack(attacker), 5);
+			assertHealth(helper, attacker, 52);
+
+			attacker.getAttribute(Spirit.drain()).setBaseValue(100);
+			attacker.getAttribute(Spirit.drainLimit()).setBaseValue(4);
+			still(helper, "cow", 2).hurtServer(level, DamageKind.SPIRIT.source(level, attacker), 3);
+			assertHealth(helper, attacker, 55);
+			// Only misses half a heart, and the rest of an attack still lands.
+			attacker.setHealth(attacker.getMaxHealth() - 0.5F);
+			LivingEntity cow = still(helper, "cow", 2);
+			cow.hurtServer(level, level.damageSources().mobAttack(attacker), 2);
+			cow.hurtServer(level, DamageKind.SPIRIT.extra(level, attacker), 3);
+			assertLost(helper, cow, 2.5F);
+			assertHealth(helper, attacker, attacker.getMaxHealth());
+			cow.hurtServer(level, DamageKind.SPIRIT.source(level), 1);
+			assertLost(helper, cow, 3.5F);
+			helper.succeed();
+		});
+	}
+
+	private static void assertHealth(GameTestHelper helper, LivingEntity entity, float health) {
+		helper.assertTrue(Math.abs(entity.getHealth() - health) < 0.01, "expected " + health + " health, got " + entity.getHealth());
+	}
+
 	private static int icicles(LivingEntity entity) {
 		return entity.level().getEntitiesOfClass(Icicle.class, entity.getBoundingBox().inflate(0.5)).size();
 	}
@@ -526,7 +695,8 @@ public class DamageGameTests {
 	}
 
 	private static void assertLost(GameTestHelper helper, LivingEntity target, float expected) {
-		helper.assertValueEqual(target.getMaxHealth() - target.getHealth(), expected, "health lost");
+		float lost = target.getMaxHealth() - target.getHealth();
+		helper.assertTrue(Math.abs(lost - expected) < 0.01, "expected " + expected + " health lost, got " + lost);
 	}
 
 	/** By name, because Minecraft 26.1 has the entity types in another class. */
@@ -550,6 +720,11 @@ public class DamageGameTests {
 			float expected) {
 		float before = target.getHealth();
 		target.hurtServer(helper.getLevel(), source, damage);
-		helper.assertValueEqual(before - target.getHealth(), expected, target + " health lost to " + source);
+		float lost = before - target.getHealth();
+		if (source.is(DamageKind.LIGHTNING.tag())) {
+			helper.assertTrue(lost >= expected * 0.5F && lost <= expected * 1.5F, target + " lost " + lost + " to " + source);
+		} else {
+			helper.assertValueEqual(lost, expected, target + " health lost to " + source);
+		}
 	}
 }

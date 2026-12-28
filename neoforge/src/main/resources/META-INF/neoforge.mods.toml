@@ -10,7 +10,7 @@ displayName = "Damage Types"
 authors = "ScryHat"
 displayURL = "https://github.com/ScryHat/damage-types"
 description = '''
-Damage types for other mods to build on: physical, fire, frost, lightning, arcane, soul and chaos, with resistances.
+Damage types for other mods to build on: physical, fire, frost, lightning, arcane, spirit and chaos, with resistances.
 '''
 
 [[mixins]]

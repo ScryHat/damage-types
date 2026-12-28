@@ -39,7 +39,8 @@ wait_for() {
 	# The first cow lost 40% of its health to frost.
 	wait_for '\] chill works' 'execute if entity @e[tag=normal,nbt={active_effects:[{id:"damagetypes:chill"}]}] run say chill works'
 	echo 'effect give @e[tag=resistant] damagetypes:frozen 1000'
-	wait_for '\] icicles work' 'execute if entity @e[type=minecraft:block_display] run say icicles work'
+	echo 'effect give @e[tag=resistant] damagetypes:shocked 1000'
+	wait_for '\] icicles work' 'execute if entity @e[type=minecraft:block_display] if entity @e[tag=resistant,nbt={active_effects:[{id:"damagetypes:shocked"}]}] run say icicles work'
 	# Once poison has hurt the cow without resistance, it has had the time to hurt the immune one too.
 	wait_for '\] poison works' 'execute if entity @e[tag=poisoned,nbt=!{Health:10f}] run say poison works'
 	for tag in normal resistant immune; do

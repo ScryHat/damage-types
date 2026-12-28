@@ -3,6 +3,8 @@
 A Minecraft library mod (26.1 to 26.4, patches included) for **Fabric** and **NeoForge**, built from one codebase with
 [Architectury](https://docs.architectury.dev/) (build tooling only: players don't need Architectury API).
 
+**[Read the design](DESIGN.md)** for what each type does and why, without the code.
+
 It sorts damage into kinds that other mods can deal, detect and resist. On its own it changes little: the
 [Poison](#poison) effect works differently, but no mob or item has a resistance until a mod or data pack gives it one.
 
@@ -15,7 +17,7 @@ It sorts damage into kinds that other mods can deal, detect and resist. On its o
 | `frost` | Powder snow, the Freezing effect | no |
 | `lightning` | Lightning bolts | yes |
 | `arcane` | Harming potions, Evokers, Guardians, dragon's breath, sonic booms, Thorns | no |
-| `soul` | The Wither effect, wither skulls | no |
+| `spirit` | The Wither effect, wither skulls | no |
 | `chaos` | The Poison effect | no, and nothing else does either |
 
 "Armor protects" is about the damage this mod adds, which follows the closest vanilla damage. Vanilla's own damage types
@@ -40,6 +42,7 @@ kind.
 - **Species:** put entity types in the tags `damagetypes:weak_to/<kind>` (takes double), `damagetypes:resistant_to/<kind>`
   (half) or `damagetypes:immune_to/<kind>`. These multiply with the attribute. Blazes, Magma Cubes and Striders are weak
   to `frost`, and nothing else is in these tags.
+- **What lightning, frost and spirit do besides hurting** has [attributes](#attributes-of-the-attacker) too.
 - **Sort other damage types:** add them to the damage type tag `damagetypes:<kind>`, or `damagetypes:untyped` for no
   kind. If one is in several, a special kind wins over physical.
 
@@ -107,9 +110,6 @@ This mod's `frost` damage also chills, by itself. Vanilla's freezing doesn't, bu
 
 There are no exceptions for bosses: their health makes them hard to freeze.
 
-To change how much an attacker's hits chill, use the attribute `damagetypes:chill_strength` (`Frost.chillStrength()`), in
-percent: 100 doubles it. It works anywhere attributes do, such as on weapons and enchantments.
-
 ```java
 Frost.addChill(target, 20);     // like a hit that took 10% of its health, but without damage
 Frost.keepChilled(target, 30);  // at least 30: for areas, safe every tick, and never freezes
@@ -118,7 +118,51 @@ Frost.isFrozen(target);
 Icicle.surround(level, entity, () -> stillThere);  // the icicles, around anything
 ```
 
-All the numbers are constants at the top of `Frost.java`.
+### Lightning
+This mod's `lightning` damage does three things by itself. Vanilla's lightning bolts don't, though lightning resistance
+works on them, but any damage type in the damage type tag `damagetypes:shocks` does.
+
+- **Varied damage:** each hit deals between 50% and 150% of its damage.
+- **Shock:** for 3 seconds, the next direct hit on the target deals 25% more, and ends the shock (the effect
+  `damagetypes:shocked`). It works for damage of any kind, except over time and from the surroundings, such as burning,
+  poison or a fall. The hit that shocks doesn't get it. Add your own damage over time to the damage type tag
+  `damagetypes:over_time`.
+- **Chain:** each hit has a 30% chance to jump to the nearest target within 4 blocks that it can see, for half the
+  damage. It jumps twice at most, never to the same target again, and each jump shocks too. It spares the attacker, their
+  mount, pets and team, and players they can't hurt.
+
+`Lightning.shock(target, attacker)` shocks without damage.
+
+### Spirit
+This mod's `spirit` damage only drains, like any damage type in the damage type tag `damagetypes:drains`. Vanilla's Wither
+effect, which is `spirit` damage too, works as always.
+
+- The attacker heals 20% of the health the target loses, but at most 2 health a second from all targets together.
+- A hit can't take more than the attacker can heal from. Missing 2 health allows 10 damage, and at full health they deal
+  none. Other damage in the same attack still lands.
+- Undead and things that aren't alive can't be drained and take none: the entity type tag `damagetypes:cannot_drain`.
+- Damage that nobody caused has nobody to heal, and just hurts.
+
+**Any mob that deals spirit damage should also have some other damage to deal while it is at full health.** Otherwise it
+does nothing until something hurts it.
+
+### Attributes of the attacker
+These change the numbers for whoever has them, so weapons, enchantments and mobs can all use them.
+
+| Attribute | Default | |
+|---|---|---|
+| `damagetypes:chill_strength` | 0 | How much more frost chills, in percent |
+| `damagetypes:lightning_min_damage` | 50 | The least that lightning deals, in percent |
+| `damagetypes:lightning_max_damage` | 150 | The most that lightning deals, in percent |
+| `damagetypes:shock_strength` | 25 | How much more the hit after a shock deals, in percent |
+| `damagetypes:chain_chance` | 30 | How likely lightning is to jump, in percent |
+| `damagetypes:chain_range` | 4 | How far it jumps, in blocks |
+| `damagetypes:chain_jumps` | 2 | How often it jumps at most |
+| `damagetypes:spirit_drain` | 20 | How much of the health taken heals, in percent |
+| `damagetypes:spirit_drain_limit` | 2 | The most health to heal in a second |
+
+They have methods in `Frost`, `Lightning` and `Spirit`, such as `Lightning.chainChance()`. The other numbers are constants
+at the top of those classes.
 
 ### Poison
 To poison something, give it Minecraft's Poison effect as usual. This mod changes how it works, for all poison:
@@ -140,7 +184,8 @@ and spiders). They do take `chaos` damage.
 
 ### Areas on the ground
 A lingering area, such as the fire a fireball leaves behind, should apply the lingering effect of its kind and keep
-refreshing it, instead of dealing hits: `Burning.ignite` for fire, `Frost.keepChilled` for frost, the Poison effect for poison.
+refreshing it, instead of dealing hits: `Burning.ignite` for fire, `Frost.keepChilled` for frost, `Lightning.shock` for
+lightning, the Poison effect for poison.
 
 - The fireball's hit and its area don't compete: a burn never shares its half second with fire hits.
 - Standing in it keeps the effect going, and leaving lets it run out.

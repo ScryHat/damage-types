@@ -1,0 +1,15 @@
+{
+	"values": [
+		"damagetypes:burn",
+		"damagetypes:burn_attack",
+		"damagetypes:poison",
+		"minecraft:on_fire",
+		"minecraft:in_fire",
+		"minecraft:campfire",
+		"minecraft:lava",
+		"minecraft:hot_floor",
+		"minecraft:wither",
+		"minecraft:freeze",
+		"minecraft:dragon_breath"
+	]
+}

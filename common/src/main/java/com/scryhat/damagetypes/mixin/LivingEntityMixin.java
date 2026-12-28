@@ -6,8 +6,10 @@ import com.scryhat.damagetypes.Burning;
 import com.scryhat.damagetypes.DamageKind;
 import com.scryhat.damagetypes.Frost;
 import com.scryhat.damagetypes.HitWindows;
+import com.scryhat.damagetypes.Lightning;
 import com.scryhat.damagetypes.Poison;
 import com.scryhat.damagetypes.Resistances;
+import com.scryhat.damagetypes.Spirit;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -22,9 +24,13 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Applies {@link Resistances}, {@link HitWindows}, {@link Burning}, {@link Poison} and {@link Frost}. */
+/**
+ * Applies {@link Resistances}, {@link HitWindows}, {@link Burning}, {@link Poison}, {@link Frost}, {@link Lightning} and
+ * {@link Spirit}.
+ */
 @Mixin(LivingEntity.class)
-abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt, Poison.Victim, Frost.Target {
+abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt, Poison.Victim, Frost.Target,
+		Lightning.Target, Spirit.Attacker {
 	@Shadow
 	protected float lastHurt;
 
@@ -38,7 +44,13 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 	private final Frost damagetypes$frost = new Frost();
 
 	@Unique
+	private final Lightning damagetypes$lightning = new Lightning();
+
+	@Unique
 	private final Poison damagetypes$poison = new Poison();
+
+	@Unique
+	private final Spirit damagetypes$spirit = new Spirit();
 
 	/** Immune entities don't flinch, like Blazes in fire. */
 	@Inject(method = "isInvulnerableTo", at = @At("HEAD"), cancellable = true)
@@ -60,8 +72,14 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 			Operation<Boolean> hurt) {
 		LivingEntity self = (LivingEntity) (Object) this;
 		float before = self.getHealth();
-		boolean wasHurt = damagetypes$hitWindows.hurt(self, source, () -> hurt.call(level, source, damage));
-		Frost.onHurt(self, source, before - self.getHealth());
+		boolean wasHurt = Lightning.onHurt(level, self, source, damage, (from, dealt) -> {
+			float limited = Spirit.limit(self, from, dealt);
+			return (limited > 0 || dealt <= 0)
+					&& damagetypes$hitWindows.hurt(self, from, () -> hurt.call(level, from, limited));
+		});
+		float lost = before - self.getHealth();
+		Frost.onHurt(self, source, lost);
+		Spirit.onHurt(self, source, lost);
 		return wasHurt;
 	}
 
@@ -101,8 +119,18 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 	}
 
 	@Override
+	public Lightning damagetypes$lightning() {
+		return damagetypes$lightning;
+	}
+
+	@Override
 	public Poison damagetypes$poison() {
 		return damagetypes$poison;
+	}
+
+	@Override
+	public Spirit damagetypes$spirit() {
+		return damagetypes$spirit;
 	}
 
 	@Override
