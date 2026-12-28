@@ -3,7 +3,6 @@ package com.scryhat.damagetypes.mixin;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.scryhat.damagetypes.Burning;
-import com.scryhat.damagetypes.DamageKind;
 import com.scryhat.damagetypes.Frost;
 import com.scryhat.damagetypes.HitWindows;
 import com.scryhat.damagetypes.Lightning;
@@ -13,7 +12,6 @@ import com.scryhat.damagetypes.Spirit;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -55,16 +53,14 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 	/** Immune entities don't flinch, like Blazes in fire. */
 	@Inject(method = "isInvulnerableTo", at = @At("HEAD"), cancellable = true)
 	private void damagetypes$immune(ServerLevel level, DamageSource source, CallbackInfoReturnable<Boolean> cir) {
-		DamageKind kind = DamageKind.of(source);
-		if (kind != null && Resistances.multiplier((LivingEntity) (Object) this, kind) <= 0) {
+		if (Resistances.multiplier((LivingEntity) (Object) this, source) <= 0) {
 			cir.setReturnValue(true);
 		}
 	}
 
 	@ModifyVariable(method = "hurtServer", at = @At("HEAD"), argsOnly = true)
 	private float damagetypes$resist(float damage, ServerLevel level, DamageSource source) {
-		DamageKind kind = DamageKind.of(source);
-		return kind == null ? damage : damage * Resistances.multiplier((LivingEntity) (Object) this, kind);
+		return damage * Resistances.multiplier((LivingEntity) (Object) this, source);
 	}
 
 	@WrapMethod(method = "hurtServer")
@@ -94,9 +90,10 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 	}
 
 	@Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)
-	private void damagetypes$immuneToPoison(MobEffectInstance effect, CallbackInfoReturnable<Boolean> cir) {
-		if (effect.is(MobEffects.POISON) && Poison.isImmune((LivingEntity) (Object) this)) {
-			cir.setReturnValue(false);
+	private void damagetypes$poison(MobEffectInstance effect, CallbackInfoReturnable<Boolean> cir) {
+		Boolean canBePoisoned = Poison.canBePoisoned((LivingEntity) (Object) this, effect);
+		if (canBePoisoned != null) {
+			cir.setReturnValue(canBePoisoned);
 		}
 	}
 

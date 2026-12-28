@@ -3,6 +3,14 @@
 Each release needs a `## <version>` section here before it is published: CI copies it into the
 changelog in scryhat-mc-mods. Newest first.
 
+## 0.2.0
+
+- Server owners can set how much any mob resists each type of damage, other mods' mobs included, in
+  `config/damagetypes/mob_resistances.json`. This can also change what Minecraft gives its mobs, such as a Blaze's immunity
+  to fire. Without changes, everything stays as it was.
+- `config/damagetypes/default_mob_resistances.json` lists what each mob resists by default.
+- Fixed: Powder Snow hurt Blazes, Magma Cubes and Striders twice as much as it does without the mod.
+
 ## 0.1.0
 
 First release. A library for other mods: on its own it changes little: only the Poison effect works differently.

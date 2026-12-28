@@ -12,9 +12,11 @@
 		"MobAccessor",
 		"MobMixin",
 		"PlayerMixin",
+		"PoisonExemptMixin",
 		"PoisonMobEffectMixin",
 		"ServerPlayerGameModeMixin",
-		"TargetGoalAccessor"
+		"TargetGoalAccessor",
+		"WitchMixin"
 	],
 	"client": [
 		"client.MinecraftMixin"

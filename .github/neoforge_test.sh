@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# Starts a NeoForge server, checks with commands that damage, resistances and frost work there, and stops it. The game tests
+# Starts a NeoForge server, checks with commands that damage, resistances, frost and the settings work there, and stops it. The game tests
 # cover the details, but only run on Fabric. Arguments are passed to Gradle, e.g. -Pminecraft=26.2.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 log=$(mktemp)
+
+# The server gets settings of its own while this runs.
+settings=neoforge/run/config/damagetypes/mob_resistances.json
+if [[ -e $settings ]]; then mv "$settings" "$log.settings"; fi
+trap 'rm -f "$settings"; if [[ -e $log.settings ]]; then mv "$log.settings" "$settings"; fi' EXIT
 
 # Waits for a line in the server's log. Any further arguments are a command to repeat until it is there.
 wait_for() {
@@ -24,9 +29,10 @@ wait_for() {
 		summon minecraft:cow 2 300 0 {NoAI:1b,Health:10f,Tags:["resistant"]}
 		summon minecraft:cow 4 300 0 {NoAI:1b,Health:10f,Tags:["immune"]}
 		summon minecraft:cow 6 300 0 {NoAI:1b,Health:10f,Tags:["poisoned"]}
+		summon minecraft:spider 8 300 0 {NoAI:1b,Tags:["spider"]}
 	COMMANDS
 	# Commands can't find the cows until their chunk has loaded.
-	wait_for '\] cows loaded' 'execute if entity @e[tag=normal] if entity @e[tag=resistant] if entity @e[tag=immune] if entity @e[tag=poisoned] run say cows loaded'
+	wait_for '\] cows loaded' 'execute if entity @e[tag=normal] if entity @e[tag=resistant] if entity @e[tag=immune] if entity @e[tag=poisoned] if entity @e[tag=spider] run say cows loaded'
 	sed 's/^\t*//' <<-'COMMANDS'
 		attribute @e[tag=resistant,limit=1] damagetypes:frost_resistance base set 50
 		attribute @e[tag=immune,limit=1] damagetypes:poison_speed_resistance base set 100
@@ -43,6 +49,11 @@ wait_for() {
 	wait_for '\] icicles work' 'execute if entity @e[type=minecraft:block_display] if entity @e[tag=resistant,nbt={active_effects:[{id:"damagetypes:shocked"}]}] run say icicles work'
 	# Once poison has hurt the cow without resistance, it has had the time to hurt the immune one too.
 	wait_for '\] poison works' 'execute if entity @e[tag=poisoned,nbt=!{Health:10f}] run say poison works'
+	# The server has made the file by itself. Spiders can't be poisoned until the change is loaded.
+	if grep -q '^{' "$settings"; then echo 'say settings created'; fi
+	echo '{ "minecraft:spider": { "poison_duration": 0 } }' >"$settings"
+	echo reload
+	wait_for 'Applied effect (Poison|1) to Spider' 'effect give @e[tag=spider] minecraft:poison 1000'
 	for tag in normal resistant immune; do
 		echo "data get entity @e[tag=$tag,limit=1] Health"
 	done
@@ -54,10 +65,10 @@ if [[ $health != '4.0f 8.0f 10.0f' ]]; then
 	echo "Expected health 4.0f 8.0f 10.0f (hit twice, resistant, immune to poison), got: $health"
 	exit 1
 fi
-for check in 'chill works' 'icicles work'; do
-	if ! grep -q "\] $check" "$log"; then
+for check in '\] chill works' '\] icicles work' '\] settings created' 'Applied effect (Poison|1) to Spider'; do
+	if ! grep -qE "$check" "$log"; then
 		echo "Missing: $check"
 		exit 1
 	fi
 done
-echo 'NeoForge damage, resistances and frost work.'
+echo 'NeoForge damage, resistances, frost and settings work.'
