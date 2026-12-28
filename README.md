@@ -279,8 +279,8 @@ To support another major version, add a file to `versions/`, and the version to 
 `.github/workflows/damagetypes.yml`.
 
 ## Releasing
-CI (`.github/workflows/damagetypes.yml`) builds and checks the jars for every Minecraft version on every push and pull
-request that touches the mod. To release, bump `mod_version` in `gradle.properties`, add a `## <version>` section to
+CI (`.github/workflows/damagetypes.yml`) builds and checks the jars for every Minecraft version on every pull request
+and push to `main` that touches the mod. To release, bump `mod_version` in `gradle.properties`, add a `## <version>` section to
 `CHANGELOG.md`, and push to `main`: CI publishes the jars to
 [scryhat-mc-mods](https://github.com/ScryHat/scryhat-mc-mods) and updates its READMEs and `mod.json` there
 (`.github/catalog.py`), creating the mod's page on the first release. Pushes that don't bump the version publish

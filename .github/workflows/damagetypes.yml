@@ -1,11 +1,11 @@
-# Builds and checks both loaders' jars on every push and pull request. A new mod_version that reaches main
+# Builds and checks both loaders' jars on every pull request and push to main. A new mod_version that reaches main
 # (or a v<mod_version> tag) is published to ScryHat/scryhat-mc-mods; a version already there is skipped.
 # 0.0.0 means nothing to release yet and is never published. Adapted from ScryHat/mc-base-defense's workflow.
 name: Damage Types jars
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     tags: ['v*']
     paths: &mod_paths
       - 'common/**'
@@ -33,6 +33,11 @@ on:
 
 permissions:
   contents: read
+
+# A new push to a pull request replaces its older run, to save Actions minutes. Runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
