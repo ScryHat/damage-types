@@ -37,8 +37,9 @@ kind.
   100 is immune, -100 doubles the damage. Works anywhere attributes do: items, effects, enchantments, `/attribute`.
 - **Resist poison:** the attributes `damagetypes:poison_duration_resistance` and `damagetypes:poison_speed_resistance`, and the
   entity type tag `damagetypes:immune_to/poison`. See [Poison](#poison).
-- **Species:** put entity types in the tags `damagetypes:weak_to/<kind>` (takes 1.5x), `damagetypes:resistant_to/<kind>`
-  (0.5x) or `damagetypes:immune_to/<kind>`. These multiply with the attribute.
+- **Species:** put entity types in the tags `damagetypes:weak_to/<kind>` (takes double), `damagetypes:resistant_to/<kind>`
+  (half) or `damagetypes:immune_to/<kind>`. These multiply with the attribute. Blazes, Magma Cubes and Striders are weak
+  to `frost`, and nothing else is in these tags.
 - **Sort other damage types:** add them to the damage type tag `damagetypes:<kind>`, or `damagetypes:untyped` for no
   kind. If one is in several, a special kind wins over physical.
 
@@ -46,8 +47,8 @@ There is no attribute or species tag for `chaos`.
 
 Resistances apply before armor, shields and enchantments. Vanilla's rules still apply on top: Fire Resistance blocks all
 `fire` damage, and Witches take less `arcane`. This mod's
-`frost` isn't vanilla's freezing damage, so Blazes don't take five times as much and the `freeze_damage` game rule doesn't
-turn it off.
+`frost` isn't vanilla's freezing damage, so Blazes take double instead of five times as much and the `freeze_damage` game
+rule doesn't turn it off.
 
 ## Using it from a mod
 
@@ -93,6 +94,32 @@ going too.
 
 To players it is ordinary fire: same flames, water puts it out, and Fire Protection and Fire Resistance work.
 
+### Chill and freeze
+This mod's `frost` damage also chills, by itself. Vanilla's freezing doesn't, but any damage type in the damage type tag
+`damagetypes:chills` does.
+
+- **Chill** slows movement. Every mob and player has a chill meter from 0 to 100. A frost hit adds 2 for each percent of
+  maximum health it takes, and the meter drains 10 a second by itself, so building it up takes hits in quick succession.
+  Movement is up to 80% slower. Players see it as the effect `damagetypes:chill`, with 10 levels.
+- **Freeze**: a full meter freezes the target for 3 seconds (the effect `damagetypes:frozen`). It can't move, attack, shoot,
+  cast or use anything, but it can still be pushed. The meter is emptied, and stays empty until it thaws, so freezing it
+  again takes as much as the first time.
+
+There are no exceptions for bosses: their health makes them hard to freeze.
+
+To change how much an attacker's hits chill, use the attribute `damagetypes:chill_strength` (`Frost.chillStrength()`), in
+percent: 100 doubles it. It works anywhere attributes do, such as on weapons and enchantments.
+
+```java
+Frost.addChill(target, 20);     // like a hit that took 10% of its health, but without damage
+Frost.keepChilled(target, 30);  // at least 30: for areas, safe every tick, and never freezes
+Frost.freeze(target);
+Frost.isFrozen(target);
+Icicle.surround(level, entity, () -> stillThere);  // the icicles, around anything
+```
+
+All the numbers are constants at the top of `Frost.java`.
+
 ### Poison
 To poison something, give it Minecraft's Poison effect as usual. This mod changes how it works, for all poison:
 
@@ -113,7 +140,7 @@ and spiders). They do take `chaos` damage.
 
 ### Areas on the ground
 A lingering area, such as the fire a fireball leaves behind, should apply the lingering effect of its kind and keep
-refreshing it, instead of dealing hits: `Burning.ignite` for fire, the Poison effect for poison.
+refreshing it, instead of dealing hits: `Burning.ignite` for fire, `Frost.keepChilled` for frost, the Poison effect for poison.
 
 - The fireball's hit and its area don't compete: a burn never shares its half second with fire hits.
 - Standing in it keeps the effect going, and leaving lets it run out.
@@ -184,7 +211,7 @@ for. Each file in `versions/` says which one it uses.
 ./gradlew :fabric:runClient    # launch Minecraft with the mod on Fabric
 ./gradlew :neoforge:runClient  # ... or on NeoForge
 ./gradlew :fabric:runGametest  # headless game tests
-.github/neoforge_test.sh       # checks damage and resistances on a NeoForge server
+.github/neoforge_test.sh       # checks damage, resistances and frost on a NeoForge server
 ```
 
 These use Minecraft 26.4. Add e.g. `-Pminecraft=26.2` to any of them for another version.

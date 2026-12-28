@@ -2,6 +2,8 @@ package com.scryhat.damagetypes.gametest;
 
 import com.scryhat.damagetypes.Burning;
 import com.scryhat.damagetypes.DamageKind;
+import com.scryhat.damagetypes.Frost;
+import com.scryhat.damagetypes.Icicle;
 import com.scryhat.damagetypes.Poison;
 import com.scryhat.damagetypes.Resistances;
 import java.util.Arrays;
@@ -21,6 +23,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -95,7 +99,7 @@ public class DamageGameTests {
 	@GameTest
 	public void entityTypeTags(GameTestHelper helper) {
 		DamageSource frost = DamageKind.FROST.source(helper.getLevel());
-		assertLoses(helper, spawn(helper, "husk"), frost, 4, 6);
+		assertLoses(helper, spawn(helper, "husk"), frost, 4, 8);
 		assertLoses(helper, spawn(helper, "pig"), frost, 4, 2);
 		assertLoses(helper, spawn(helper, "cow"), frost, 4, 0);
 		helper.succeed();
@@ -389,15 +393,150 @@ public class DamageGameTests {
 		});
 	}
 
+	/** An iron golem has 100 health, so damage is percent. */
+	@GameTest(maxTicks = 300)
+	public void frostChillsAndFreezes(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity golem = spawn(helper, "iron_golem");
+		double speed = golem.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		golem.hurtServer(level, DamageKind.FROST.source(level, spawn(helper, "spider")), 20);
+		assertChill(helper, golem, 40, 4);
+		helper.assertTrue(Math.abs(golem.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 0.68) < 0.001, "speed");
+		// It drains 10 a second.
+		helper.runAfterDelay(20, () -> assertChill(helper, golem, 30, 3));
+		helper.runAfterDelay(30, () -> {
+			golem.hurtServer(level, DamageKind.FROST.source(level), 30);
+			assertChill(helper, golem, 85, 9);
+			golem.hurtServer(level, DamageKind.FROST.source(level, spawn(helper, "spider")), 8);
+			helper.assertTrue(Frost.isFrozen(golem), "not frozen");
+			assertChill(helper, golem, 0, 0);
+		});
+		helper.runAfterDelay(50, () -> {
+			helper.assertTrue(icicles(golem) > 0, "no icicles");
+			golem.hurtServer(level, DamageKind.FROST.source(level), 30);
+			assertChill(helper, golem, 0, 0);
+		});
+		helper.runAfterDelay(95, () -> {
+			helper.assertTrue(!Frost.isFrozen(golem), "didn't thaw");
+			helper.assertValueEqual(icicles(golem), 0, "icicles left");
+			// Freezing it again takes as much as the first time.
+			golem.setHealth(100);
+			golem.hurtServer(level, DamageKind.FROST.source(level), 45);
+			helper.assertTrue(!Frost.isFrozen(golem), "frozen again too soon");
+			assertChill(helper, golem, 90, 9);
+		});
+		helper.runAfterDelay(290, () -> {
+			assertChill(helper, golem, 0, 0);
+			helper.assertTrue(Math.abs(golem.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed) < 0.001, "still slow");
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void onlyFrostChills(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity golem = spawn(helper, "iron_golem");
+		golem.hurtServer(level, DamageKind.FIRE.source(level), 10);
+		golem.hurtServer(level, level.damageSources().freeze(), 20);
+		assertChill(helper, golem, 0, 0);
+		assertLoses(helper, spawn(helper, "blaze"), DamageKind.FROST.source(level), 2, 4);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void chillStrengthAddsMore(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity golem = spawn(helper, "iron_golem");
+		LivingEntity spider = spawn(helper, "spider");
+		spider.getAttribute(Frost.chillStrength()).setBaseValue(50);
+		golem.hurtServer(level, DamageKind.FROST.source(level, spider), 10);
+		assertChill(helper, golem, 30, 3);
+		helper.succeed();
+	}
+
+	/** Areas can chill every tick without freezing. The effect and the meter follow each other. */
+	@GameTest(maxTicks = 60)
+	public void chillWithoutDamage(GameTestHelper helper) {
+		LivingEntity golem = spawn(helper, "iron_golem");
+		for (int i = 0; i < 20; i++) {
+			Frost.keepChilled(golem, 50);
+		}
+		assertChill(helper, golem, 50, 5);
+		Frost.keepChilled(golem, 20);
+		assertChill(helper, golem, 50, 5);
+		golem.removeAllEffects();
+		LivingEntity commanded = spawn(helper, "iron_golem");
+		commanded.addEffect(new MobEffectInstance(Frost.chillEffect(), 1000, 6));
+		helper.runAfterDelay(2, () -> {
+			assertChill(helper, golem, 0, 0);
+			assertChill(helper, commanded, 69, 7);
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	public void frozenCreepersDoNotExplode(GameTestHelper helper) {
+		Creeper creeper = (Creeper) spawn(helper, "creeper");
+		creeper.ignite();
+		Frost.freeze(creeper);
+		helper.runAfterDelay(50, () -> {
+			// Not exactly 0, because landing burns a bit of it.
+			helper.assertTrue(creeper.isAlive() && creeper.getSwelling(1) < 0.2, "the fuse went on");
+			creeper.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	@SuppressWarnings("unchecked")
+	public void frozenMobsDoNothing(GameTestHelper helper) {
+		Mob husk = helper.spawn((EntityType<? extends Mob>) type("husk"), 1, 2, 1);
+		Mob cow = helper.spawnWithNoFreeWill((EntityType<? extends Mob>) type("cow"), 3, 2, 1);
+		husk.setTarget(cow);
+		husk.addEffect(new MobEffectInstance(Frost.frozenEffect(), 60));
+		Vec3 position = husk.position();
+		helper.runAfterDelay(50, () -> {
+			helper.assertTrue(husk.position().subtract(position).horizontalDistance() < 0.01, "moved");
+			assertLost(helper, cow, 0);
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void frozenPlayersCannotAttack(GameTestHelper helper) {
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		LivingEntity cow = spawn(helper, "cow");
+		player.addEffect(new MobEffectInstance(Frost.frozenEffect(), 60));
+		player.attack(cow);
+		assertLost(helper, cow, 0);
+		player.removeEffect(Frost.frozenEffect());
+		player.attack(cow);
+		helper.assertTrue(cow.getHealth() < cow.getMaxHealth(), "still can't attack");
+		helper.succeed();
+	}
+
+	private static int icicles(LivingEntity entity) {
+		return entity.level().getEntitiesOfClass(Icicle.class, entity.getBoundingBox().inflate(0.5)).size();
+	}
+
+	private static void assertChill(GameTestHelper helper, LivingEntity target, float meter, int level) {
+		helper.assertTrue(Math.abs(Frost.meter(target) - meter) < 1.1, "expected " + meter + ", got " + Frost.meter(target));
+		MobEffectInstance chill = target.getEffect(Frost.chillEffect());
+		helper.assertValueEqual(chill == null ? 0 : chill.getAmplifier() + 1, level, "level");
+	}
+
 	private static void assertLost(GameTestHelper helper, LivingEntity target, float expected) {
 		helper.assertValueEqual(target.getMaxHealth() - target.getHealth(), expected, "health lost");
 	}
 
 	/** By name, because Minecraft 26.1 has the entity types in another class. */
+	private static EntityType<?> type(String name) {
+		return BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace(name));
+	}
+
 	private static Mob spawn(GameTestHelper helper, String type) {
-		EntityType<?> entityType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace(type));
 		@SuppressWarnings("unchecked")
-		Mob mob = helper.spawnWithNoFreeWill((EntityType<? extends Mob>) entityType, 1, 2, 1);
+		Mob mob = helper.spawnWithNoFreeWill((EntityType<? extends Mob>) type(type), 1, 2, 1);
 		// Zombies have a little armor, which would blur the numbers.
 		mob.getAttribute(Attributes.ARMOR).setBaseValue(0);
 		return mob;

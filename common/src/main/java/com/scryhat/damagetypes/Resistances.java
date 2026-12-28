@@ -18,7 +18,7 @@ import net.minecraft.world.entity.ai.attributes.RangedAttribute;
  * <ul>
  * <li>An attribute for each kind, {@code damagetypes:<kind>_resistance}, in percent: 25 takes a quarter off, 100 is
  * immune, and -100 doubles the damage. For items, effects and single entities.
- * <li>Entity type tags for whole species: {@code damagetypes:weak_to/<kind>} (takes 1.5x),
+ * <li>Entity type tags for whole species: {@code damagetypes:weak_to/<kind>} (takes double),
  * {@code resistant_to/<kind>} (0.5x) and {@code immune_to/<kind>}.
  * </ul>
  * It is applied before armor, shields and enchantments. Nothing resists {@link DamageKind#CHAOS}, and for the Poison
@@ -76,7 +76,7 @@ public final class Resistances {
 		AttributeInstance resistance = entity.getAttribute(attribute(kind));
 		double multiplier = resistance == null ? 1 : 1 - resistance.getValue() / 100;
 		if (entity.is(WEAK.get(kind))) {
-			multiplier *= 1.5;
+			multiplier *= 2;
 		}
 		if (entity.is(RESISTANT.get(kind))) {
 			multiplier *= 0.5;

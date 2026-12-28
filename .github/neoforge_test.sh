@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts a NeoForge server, checks with commands that damage and resistances work there, and stops it. The game tests
+# Starts a NeoForge server, checks with commands that damage, resistances and frost work there, and stops it. The game tests
 # cover the details, but only run on Fabric. Arguments are passed to Gradle, e.g. -Pminecraft=26.2.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -36,6 +36,10 @@ wait_for() {
 		effect give @e[tag=immune] minecraft:poison 1000
 		effect give @e[tag=poisoned] minecraft:poison 1000
 	COMMANDS
+	# The first cow lost 40% of its health to frost.
+	wait_for '\] chill works' 'execute if entity @e[tag=normal,nbt={active_effects:[{id:"damagetypes:chill"}]}] run say chill works'
+	echo 'effect give @e[tag=resistant] damagetypes:frozen 1000'
+	wait_for '\] icicles work' 'execute if entity @e[type=minecraft:block_display] run say icicles work'
 	# Once poison has hurt the cow without resistance, it has had the time to hurt the immune one too.
 	wait_for '\] poison works' 'execute if entity @e[tag=poisoned,nbt=!{Health:10f}] run say poison works'
 	for tag in normal resistant immune; do
@@ -49,4 +53,10 @@ if [[ $health != '4.0f 8.0f 10.0f' ]]; then
 	echo "Expected health 4.0f 8.0f 10.0f (hit twice, resistant, immune to poison), got: $health"
 	exit 1
 fi
-echo 'NeoForge damage and resistances work.'
+for check in 'chill works' 'icicles work'; do
+	if ! grep -q "\] $check" "$log"; then
+		echo "Missing: $check"
+		exit 1
+	fi
+done
+echo 'NeoForge damage, resistances and frost work.'

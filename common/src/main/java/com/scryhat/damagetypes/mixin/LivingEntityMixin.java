@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.scryhat.damagetypes.Burning;
 import com.scryhat.damagetypes.DamageKind;
+import com.scryhat.damagetypes.Frost;
 import com.scryhat.damagetypes.HitWindows;
 import com.scryhat.damagetypes.Poison;
 import com.scryhat.damagetypes.Resistances;
@@ -21,9 +22,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Applies {@link Resistances}, {@link HitWindows}, {@link Burning} and {@link Poison}. */
+/** Applies {@link Resistances}, {@link HitWindows}, {@link Burning}, {@link Poison} and {@link Frost}. */
 @Mixin(LivingEntity.class)
-abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt, Poison.Victim {
+abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt, Poison.Victim, Frost.Target {
 	@Shadow
 	protected float lastHurt;
 
@@ -32,6 +33,9 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 
 	@Unique
 	private final HitWindows damagetypes$hitWindows = new HitWindows();
+
+	@Unique
+	private final Frost damagetypes$frost = new Frost();
 
 	@Unique
 	private final Poison damagetypes$poison = new Poison();
@@ -52,16 +56,20 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 	}
 
 	@WrapMethod(method = "hurtServer")
-	private boolean damagetypes$ownWindow(ServerLevel level, DamageSource source, float damage,
+	private boolean damagetypes$hurt(ServerLevel level, DamageSource source, float damage,
 			Operation<Boolean> hurt) {
-		return damagetypes$hitWindows.hurt((LivingEntity) (Object) this, source,
-				() -> hurt.call(level, source, damage));
+		LivingEntity self = (LivingEntity) (Object) this;
+		float before = self.getHealth();
+		boolean wasHurt = damagetypes$hitWindows.hurt(self, source, () -> hurt.call(level, source, damage));
+		Frost.onHurt(self, source, before - self.getHealth());
+		return wasHurt;
 	}
 
 	@Inject(method = "baseTick", at = @At("HEAD"))
-	private void damagetypes$burn(CallbackInfo ci) {
+	private void damagetypes$tick(CallbackInfo ci) {
 		LivingEntity self = (LivingEntity) (Object) this;
 		if (self.level() instanceof ServerLevel level) {
+			damagetypes$frost.tick(self, level);
 			damagetypes$burning.tick(level, self);
 		}
 	}
@@ -73,10 +81,23 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 		}
 	}
 
+	/** Neither moves by itself nor thinks. For players, that is on their own client. */
+	@Inject(method = "isImmobile", at = @At("HEAD"), cancellable = true)
+	private void damagetypes$frozen(CallbackInfoReturnable<Boolean> cir) {
+		if (Frost.isFrozen((LivingEntity) (Object) this)) {
+			cir.setReturnValue(true);
+		}
+	}
+
 	@ModifyVariable(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
 			at = @At("HEAD"), argsOnly = true)
 	private MobEffectInstance damagetypes$addPoison(MobEffectInstance effect) {
 		return Poison.onAdded((LivingEntity) (Object) this, effect);
+	}
+
+	@Override
+	public Frost damagetypes$frost() {
+		return damagetypes$frost;
 	}
 
 	@Override

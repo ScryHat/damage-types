@@ -47,5 +47,9 @@
 	"death.attack.damagetypes.chaos": "%1$s was unmade by chaos",
 	"death.attack.damagetypes.chaos.player": "%1$s was unmade by chaos while fighting %2$s",
 	"death.attack.damagetypes.chaos_attack": "%1$s was unmade by %2$s",
-	"death.attack.damagetypes.chaos_attack.item": "%1$s was unmade by %2$s using %3$s"
+	"death.attack.damagetypes.chaos_attack.item": "%1$s was unmade by %2$s using %3$s",
+	"attribute.name.damagetypes.frozen": "Frozen",
+	"attribute.name.damagetypes.chill_strength": "Chill Strength",
+	"effect.damagetypes.chill": "Chill",
+	"effect.damagetypes.frozen": "Frozen"
 }
