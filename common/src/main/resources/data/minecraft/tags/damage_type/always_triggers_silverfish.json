@@ -1,0 +1,9 @@
+{
+	"values": [
+		"damagetypes:chaos",
+		"damagetypes:chaos_attack",
+		"damagetypes:arcane",
+		"damagetypes:arcane_attack",
+		"damagetypes:poison"
+	]
+}

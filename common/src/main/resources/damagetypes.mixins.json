@@ -1,0 +1,25 @@
+{
+	"required": true,
+	"package": "com.scryhat.damagetypes.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"BlockDisplayInvoker",
+		"CreeperMixin",
+		"DisplayInvoker",
+		"EntityMixin",
+		"GameRulesInvoker",
+		"LivingEntityMixin",
+		"MobAccessor",
+		"MobMixin",
+		"PlayerMixin",
+		"PoisonMobEffectMixin",
+		"ServerPlayerGameModeMixin",
+		"TargetGoalAccessor"
+	],
+	"client": [
+		"client.MinecraftMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

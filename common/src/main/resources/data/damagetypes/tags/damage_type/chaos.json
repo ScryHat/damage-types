@@ -1,0 +1,11 @@
+{
+	"values": [
+		"damagetypes:chaos",
+		"damagetypes:chaos_attack",
+		{
+			"id": "#neoforge:is_poison",
+			"required": false
+		},
+		"damagetypes:poison"
+	]
+}

@@ -1,0 +1,15 @@
+{
+	"values": [
+		"damagetypes:frost",
+		"damagetypes:frost_attack",
+		"damagetypes:chaos",
+		"damagetypes:chaos_attack",
+		"damagetypes:arcane",
+		"damagetypes:arcane_attack",
+		"damagetypes:spirit",
+		"damagetypes:spirit_attack",
+		"damagetypes:poison",
+		"damagetypes:burn",
+		"damagetypes:burn_attack"
+	]
+}

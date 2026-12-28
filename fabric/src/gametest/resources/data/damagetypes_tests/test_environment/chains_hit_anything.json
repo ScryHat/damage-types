@@ -1,0 +1,6 @@
+{
+	"type": "minecraft:game_rules",
+	"rules": {
+		"damagetypes:lightning_chains_hit_anything": true
+	}
+}

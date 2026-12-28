@@ -1,0 +1,8 @@
+{
+	"values": [
+		"damagetypes:fire",
+		"damagetypes:fire_attack",
+		"damagetypes:burn",
+		"damagetypes:burn_attack"
+	]
+}

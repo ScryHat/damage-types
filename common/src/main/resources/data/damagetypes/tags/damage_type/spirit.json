@@ -1,0 +1,8 @@
+{
+	"values": [
+		"damagetypes:spirit",
+		"damagetypes:spirit_attack",
+		"minecraft:wither",
+		"minecraft:wither_skull"
+	]
+}
