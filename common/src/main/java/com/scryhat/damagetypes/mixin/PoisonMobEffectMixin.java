@@ -24,6 +24,6 @@ abstract class PoisonMobEffectMixin {
 		if (multiplier > 1) {
 			damage = Math.min(damage, (entity.getHealth() - 0.5F) / multiplier);
 		}
-		return hurt.call(entity, level, DamageKind.POISON.source(level), damage);
+		return hurt.call(entity, level, DamageKind.poisonEffect(level), damage);
 	}
 }

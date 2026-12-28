@@ -6,6 +6,9 @@
 		"damagetypes:frost",
 		"damagetypes:lightning",
 		"damagetypes:arcane",
-		"damagetypes:soul"
+		"damagetypes:soul",
+		"damagetypes:poison_effect",
+		"damagetypes:burn",
+		"damagetypes:burn_attack"
 	]
 }

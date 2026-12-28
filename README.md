@@ -58,9 +58,36 @@ Holder<Attribute> attribute = Resistances.attribute(DamageKind.FROST);
 float multiplier = Resistances.multiplier(target, DamageKind.FROST);
 ```
 
-Minecraft ignores a second hit within half a second unless it is stronger, and then only counts the difference. So
-dealing 3 frost right after a sword's 7 physical does nothing.
+### Hits close together
+For half a second after a hit, Minecraft ignores others, except for what they deal above it. This mod's damage has a half
+second of its own for each kind and attacker. So a sword's 7 physical and 3 frost both count, and so do two players'
+spells, but one player's frost hits can't land in full more than twice a second. Damage nobody caused has one for each
+kind.
 
+An elemental weapon deals its extra damage in the same hit, without knocking back a second time:
+
+```java
+target.hurtServer(level, DamageKind.FROST.extra(level, attacker), 3);
+```
+
+Damage types of other mods can work like this too: add them to the damage type tag `damagetypes:own_cooldown`. Vanilla's
+own damage keeps Minecraft's rule.
+
+### Burning
+`DamageKind.FIRE` is only the hit. To also set the target on fire, with any strength:
+
+```java
+Burning.ignite(target, attacker, 5, 8);  // 5 damage a second for 8 seconds
+```
+
+A target has one burn, and the strongest wins. A stronger one replaces it, with its own damage and time. A weaker one
+only refreshes it: the time left becomes at least its own, still at the stronger damage. Minecraft's own fire is a burn
+of 1 a second, so Fire Aspect and other attacks that set fire refresh a stronger burn too. Standing in fire or lava
+doesn't.
+
+To players it is ordinary fire: same flames, water puts it out, and Fire Protection and Fire Resistance work.
+
+### Setup
 To build against it, get the jars from the download catalog in `build.gradle`:
 
 ```gradle
@@ -109,7 +136,10 @@ Players install it on both the server and every client.
 - `common/`: the mod itself. Plain Minecraft code only.
 - `fabric/`: the Fabric entrypoint, `fabric.mod.json` and the game tests (`src/gametest`, not in the release jar).
 - `neoforge/`: the NeoForge entrypoint and `META-INF/neoforge.mods.toml`.
-- `versions/`: a file for each Minecraft version the mod is released for. The code is the same for all of them.
+- `versions/`: a file for each Minecraft version the mod is released for.
+
+The little code that differs between Minecraft versions is in `common/src/mc<version>`, named after the first version it is
+for. Each file in `versions/` says which one it uses.
 
 ## Build & run
 ```

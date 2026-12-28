@@ -1,0 +1,6 @@
+{
+	"message_id": "damagetypes.burn_attack",
+	"scaling": "never",
+	"exhaustion": 0.0,
+	"effects": "burning"
+}

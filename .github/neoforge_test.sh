@@ -31,6 +31,7 @@ wait_for() {
 		attribute @e[tag=resistant,limit=1] damagetypes:frost_resistance base set 50
 		attribute @e[tag=immune,limit=1] damagetypes:poison_resistance base set 100
 		damage @e[tag=normal,limit=1] 4 damagetypes:frost
+		damage @e[tag=normal,limit=1] 2 damagetypes:fire
 		damage @e[tag=resistant,limit=1] 4 damagetypes:frost
 		effect give @e[tag=immune] minecraft:poison 1000
 		effect give @e[tag=poisoned] minecraft:poison 1000
@@ -44,8 +45,8 @@ wait_for() {
 } | ./gradlew --no-daemon --max-workers=2 "$@" :neoforge:runServer 2>&1 | tee "$log"
 
 health=$(grep -oE 'has the following entity data: [0-9.]+f' "$log" | grep -oE '[0-9.]+f' | paste -sd ' ')
-if [[ $health != '6.0f 8.0f 10.0f' ]]; then
-	echo "Expected health 6.0f 8.0f 10.0f (hit, resistant to it, immune to poison), got: $health"
+if [[ $health != '4.0f 8.0f 10.0f' ]]; then
+	echo "Expected health 4.0f 8.0f 10.0f (hit twice, resistant, immune to poison), got: $health"
 	exit 1
 fi
 echo 'NeoForge damage and resistances work.'

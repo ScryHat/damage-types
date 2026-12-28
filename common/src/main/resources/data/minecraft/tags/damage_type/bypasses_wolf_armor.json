@@ -7,6 +7,7 @@
 		"damagetypes:arcane",
 		"damagetypes:arcane_attack",
 		"damagetypes:soul",
-		"damagetypes:soul_attack"
+		"damagetypes:soul_attack",
+		"damagetypes:poison_effect"
 	]
 }

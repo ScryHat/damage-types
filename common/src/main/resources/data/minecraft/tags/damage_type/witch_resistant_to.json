@@ -3,6 +3,7 @@
 		"damagetypes:poison",
 		"damagetypes:poison_attack",
 		"damagetypes:arcane",
-		"damagetypes:arcane_attack"
+		"damagetypes:arcane_attack",
+		"damagetypes:poison_effect"
 	]
 }

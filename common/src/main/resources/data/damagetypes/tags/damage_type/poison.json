@@ -5,6 +5,7 @@
 		{
 			"id": "#neoforge:is_poison",
 			"required": false
-		}
+		},
+		"damagetypes:poison_effect"
 	]
 }

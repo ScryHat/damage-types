@@ -1,6 +1,7 @@
 package com.scryhat.damagetypes;
 
 import java.util.Locale;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -93,10 +94,34 @@ public enum DamageKind {
 		return source(level, attackDamageType, projectile, shooter);
 	}
 
+	/**
+	 * An extra part of a hit that already does other damage, such as the frost of an elemental sword. Like
+	 * {@link #source(ServerLevel, Entity)}, but doesn't knock back, because the hit itself did.
+	 */
+	public DamageSource extra(ServerLevel level, Entity attacker) {
+		return new DamageSource(holder(level, attackDamageType), attacker, attacker) {
+			@Override
+			public boolean is(TagKey<DamageType> tag) {
+				return tag == DamageTypeTags.NO_KNOCKBACK || super.is(tag);
+			}
+		};
+	}
+
+	/**
+	 * For the mixin: what the Poison effect deals. A type of its own, so that it still shares the half second after a hit
+	 * with all other vanilla damage: see {@link HitWindows}.
+	 */
+	public static DamageSource poisonEffect(ServerLevel level) {
+		return source(level, damageType("poison_effect"), null, null);
+	}
+
 	private static DamageSource source(ServerLevel level, ResourceKey<DamageType> type, @Nullable Entity direct,
 			@Nullable Entity attacker) {
-		return new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type),
-				direct, attacker);
+		return new DamageSource(holder(level, type), direct, attacker);
+	}
+
+	private static Holder<DamageType> holder(ServerLevel level, ResourceKey<DamageType> type) {
+		return level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type);
 	}
 
 	private static TagKey<DamageType> tag(String path) {
