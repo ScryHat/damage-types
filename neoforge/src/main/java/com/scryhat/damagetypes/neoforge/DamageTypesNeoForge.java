@@ -20,6 +20,8 @@ public final class DamageTypesNeoForge {
 			Frost.registerEffects(helper::register);
 			Lightning.registerEffects(helper::register);
 		}));
+		modBus.addListener((RegisterEvent event) -> event.register(Registries.GAME_RULE,
+				helper -> Lightning.registerGameRules()));
 		// Gives every living entity this mod's attributes, other mods' included.
 		modBus.addListener((EntityAttributeModificationEvent event) -> event.getTypes().forEach(type ->
 				ModAttributes.all().forEach(attribute -> event.add(type, attribute))));

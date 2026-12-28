@@ -17,7 +17,7 @@ public final class ModAttributes {
 		Resistances.attributes().forEach((kind, attribute) -> ATTRIBUTES.put(kind.id() + "_resistance", attribute));
 		ATTRIBUTES.put("poison_duration_resistance", Poison.DURATION_RESISTANCE);
 		ATTRIBUTES.put("poison_speed_resistance", Poison.SPEED_RESISTANCE);
-		ATTRIBUTES.put("frozen", Frost.FROZEN);
+		ATTRIBUTES.put("action_speed", Frost.ACTION_SPEED);
 		ATTRIBUTES.put("chill_strength", Frost.CHILL_STRENGTH);
 		ATTRIBUTES.put("lightning_min_damage", Lightning.MIN_DAMAGE);
 		ATTRIBUTES.put("lightning_max_damage", Lightning.MAX_DAMAGE);

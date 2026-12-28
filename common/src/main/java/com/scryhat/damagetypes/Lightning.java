@@ -1,5 +1,6 @@
 package com.scryhat.damagetypes;
 
+import com.scryhat.damagetypes.mixin.GameRulesInvoker;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -25,6 +26,8 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.gamerules.GameRuleCategory;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -33,7 +36,7 @@ import org.jspecify.annotations.Nullable;
  * <ul>
  * <li>Every hit deals a random share of its damage.
  * <li>It shocks: the next direct hit on the target, of any kind, deals more and ends the shock.
- * <li>It may jump on to another target nearby, for less damage.
+ * <li>It may jump on to another enemy nearby, for less damage.
  * </ul>
  * Damage types in the tag {@code damagetypes:shocks} do this: this mod's lightning, but not vanilla's lightning bolts. The
  * attacker's attributes change the numbers. Damage that nobody caused uses their defaults.
@@ -55,6 +58,8 @@ public final class Lightning {
 	private static final TagKey<DamageType> OVER_TIME = TagKey.create(Registries.DAMAGE_TYPE, id("over_time"));
 
 	private static @Nullable MobEffect shocked;
+	/** Whether lightning jumps to anything nearby, instead of only to enemies. */
+	private static @Nullable GameRule<Boolean> chainsHitAnything;
 
 	/** How much more the next hit deals, in percent, while the target has the effect. */
 	private double strength;
@@ -150,6 +155,12 @@ public final class Lightning {
 		registry.accept(id("shocked"), shocked);
 	}
 
+	/** For the entrypoints: registers the game rule. */
+	public static void registerGameRules() {
+		chainsHitAnything = GameRulesInvoker.damagetypes$registerBoolean(DamageKind.MOD_ID + ":lightning_chains_hit_anything",
+				GameRuleCategory.PLAYER, false);
+	}
+
 	/** Not damage over time, and not from the surroundings either, such as a fall. */
 	private static boolean isDirect(DamageSource source) {
 		return !source.is(OVER_TIME) && !(source.getDirectEntity() instanceof AreaEffectCloud)
@@ -168,7 +179,7 @@ public final class Lightning {
 		Jump jump = new Jump(source, hit);
 		Optional<LivingEntity> next = level.getEntitiesOfClass(LivingEntity.class, from.getBoundingBox().inflate(range),
 				target -> !hit.contains(target) && from.distanceToSqr(target) <= range * range
-						&& canJumpTo(attacker, target) && !target.isInvulnerableTo(level, jump) && from.hasLineOfSight(target))
+						&& canJumpTo(level, attacker, target) && !target.isInvulnerableTo(level, jump) && from.hasLineOfSight(target))
 				.stream().min(Comparator.comparingDouble(from::distanceToSqr));
 		next.ifPresent(target -> {
 			spark(level, middle(from), middle(target));
@@ -176,8 +187,11 @@ public final class Lightning {
 		});
 	}
 
-	private static boolean canJumpTo(@Nullable Entity attacker, LivingEntity target) {
+	private static boolean canJumpTo(ServerLevel level, @Nullable Entity attacker, LivingEntity target) {
 		if (!target.isAlive() || !target.attackable() || !EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(target)) {
+			return false;
+		}
+		if (!level.getGameRules().get(chainsHitAnything) && !Hostility.isEnemy(level, attacker, target)) {
 			return false;
 		}
 		if (attacker == null) {

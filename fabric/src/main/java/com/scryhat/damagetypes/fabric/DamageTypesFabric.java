@@ -14,6 +14,7 @@ public final class DamageTypesFabric implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		registerAttributes();
+		Lightning.registerGameRules();
 		Lightning.registerEffects((id, effect) -> Registry.register(BuiltInRegistries.MOB_EFFECT, id, effect));
 		Frost.registerEffects((id, effect) -> Registry.register(BuiltInRegistries.MOB_EFFECT, id, effect));
 	}

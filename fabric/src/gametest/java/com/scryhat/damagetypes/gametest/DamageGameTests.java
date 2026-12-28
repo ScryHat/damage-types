@@ -10,6 +10,7 @@ import com.scryhat.damagetypes.Resistances;
 import com.scryhat.damagetypes.Spirit;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -480,6 +481,45 @@ public class DamageGameTests {
 		});
 	}
 
+	/** Both husks hit something that can't die, and one of them is kept at half speed. */
+	@GameTest(maxTicks = 260)
+	@SuppressWarnings("unchecked")
+	public void chillSlowsAttacks(GameTestHelper helper) {
+		int[] hits = new int[2];
+		for (int i = 0; i < 2; i++) {
+			int index = i;
+			Mob husk = helper.spawn((EntityType<? extends Mob>) type("husk"), 1, 2, 1 + 4 * i);
+			LivingEntity target = helper.spawnWithNoFreeWill((EntityType<? extends Mob>) type("iron_golem"), 2, 2, 1 + 4 * i);
+			husk.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+			husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+			if (i == 1) {
+				husk.getAttribute(Frost.actionSpeed()).setBaseValue(0.5);
+			}
+			helper.onEachTick(() -> {
+				husk.setTarget(target);
+				if (target.getHealth() < target.getMaxHealth()) {
+					hits[index]++;
+					target.setHealth(target.getMaxHealth());
+				}
+			});
+		}
+		helper.runAfterDelay(240, () -> {
+			helper.assertTrue(hits[0] >= 8 && hits[1] >= hits[0] * 0.35 && hits[1] <= hits[0] * 0.65,
+					"hits: " + hits[0] + ", slowed: " + hits[1]);
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void chillSlowsActions(GameTestHelper helper) {
+		LivingEntity player = helper.makeMockPlayer(GameType.SURVIVAL);
+		double speed = player.getAttributeValue(Attributes.ATTACK_SPEED);
+		Frost.addChill(player, 50);
+		helper.assertTrue(Math.abs(player.getAttributeValue(Attributes.ATTACK_SPEED) - speed * 0.6) < 0.001, "attack speed");
+		helper.assertTrue(Math.abs(player.getAttributeValue(Frost.actionSpeed()) - 0.6) < 0.001, "action speed");
+		helper.succeed();
+	}
+
 	@GameTest(maxTicks = 100)
 	public void frozenCreepersDoNotExplode(GameTestHelper helper) {
 		Creeper creeper = (Creeper) spawn(helper, "creeper");
@@ -575,47 +615,89 @@ public class DamageGameTests {
 	@GameTest
 	public void lightningChains(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
-		LivingEntity attacker = lightningAttacker(helper);
-		LivingEntity[] golems = new LivingEntity[5];
-		for (int i = 0; i < golems.length; i++) {
-			golems[i] = still(helper, "cow", 1 + 2 * i);
-			golems[i].getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
-			golems[i].setHealth(100);
+		Player player = lightningPlayer(helper);
+		LivingEntity[] husks = new LivingEntity[5];
+		for (int i = 0; i < husks.length; i++) {
+			husks[i] = still(helper, "husk", 1 + 2 * i);
+			husks[i].getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+			husks[i].getAttribute(Attributes.ARMOR).setBaseValue(0);
+			husks[i].setHealth(100);
 		}
-		attacker.getAttribute(Lightning.chainChance()).setBaseValue(100);
-		golems[0].hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 20);
+		husks[0].hurtServer(level, DamageKind.LIGHTNING.source(level, player), 20);
 		float[] expected = {20, 10, 5, 0, 0};
-		for (int i = 0; i < golems.length; i++) {
-			assertLost(helper, golems[i], expected[i]);
+		for (int i = 0; i < husks.length; i++) {
+			assertLost(helper, husks[i], expected[i]);
 		}
-		helper.assertTrue(golems[2].hasEffect(Lightning.shockedEffect()), "jumps should shock");
-		assertLost(helper, attacker, 0);
+		helper.assertTrue(husks[2].hasEffect(Lightning.shockedEffect()), "jumps should shock");
 
-		attacker.getAttribute(Lightning.chainRange()).setBaseValue(1);
-		golems[4].hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 20);
-		assertLost(helper, golems[4], 20);
-		assertLost(helper, golems[3], 0);
+		player.getAttribute(Lightning.chainRange()).setBaseValue(1);
+		husks[4].hurtServer(level, DamageKind.LIGHTNING.source(level, player), 20);
+		assertLost(helper, husks[4], 20);
+		assertLost(helper, husks[3], 0);
 		helper.succeed();
 	}
 
 	@GameTest
-	public void lightningSparesPets(GameTestHelper helper) {
-		ServerLevel level = helper.getLevel();
-		LivingEntity attacker = lightningAttacker(helper);
-		attacker.getAttribute(Lightning.chainChance()).setBaseValue(100);
-		LivingEntity target = still(helper, "iron_golem", 1);
-		TamableAnimal wolf = (TamableAnimal) still(helper, "wolf", 2);
-		wolf.setOwner(attacker);
-		LivingEntity armorStand = (LivingEntity) helper.spawn(type("armor_stand"), 2, 2, 2);
-		target.hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 4);
-		assertLost(helper, wolf, 0);
-		assertLost(helper, armorStand, 0);
-		assertLost(helper, attacker, 0);
-		wolf.setOwnerReference(null);
-		LivingEntity second = still(helper, "iron_golem", 3);
-		second.hurtServer(level, DamageKind.LIGHTNING.source(level, attacker), 4);
-		helper.assertTrue(wolf.getHealth() < wolf.getMaxHealth(), "only pets should be spared");
+	public void playersLightningJumpsToHostiles(GameTestHelper helper) {
+		Player player = lightningPlayer(helper);
+		for (String type : new String[] {"cow", "villager", "iron_golem", "enderman", "wolf", "armor_stand"}) {
+			assertJumps(helper, player, type, other -> { }, false);
+		}
+		assertJumps(helper, player, "husk", other -> { }, true);
+		assertJumps(helper, player, "creeper", other -> { }, true);
+		assertJumps(helper, player, "enderman", other -> ((Mob) other).setTarget(player), true);
+		assertJumps(helper, null, "husk", other -> { }, true);
+		assertJumps(helper, null, "cow", other -> { }, false);
 		helper.succeed();
+	}
+
+	@GameTest
+	public void mobsLightningJumpsToWhatTheyAttack(GameTestHelper helper) {
+		LivingEntity husk = lightningAttacker(helper);
+		husk.getAttribute(Lightning.chainChance()).setBaseValue(100);
+		assertJumps(helper, husk, "iron_golem", other -> { }, true);
+		assertJumps(helper, husk, "cow", other -> { }, false);
+		assertJumps(helper, husk, "husk", other -> { }, false);
+		assertJumps(helper, husk, "cow", other -> ((Mob) husk).setTarget(other), true);
+		helper.succeed();
+	}
+
+	/** Alone in its batch, because a game rule is for the whole world. */
+	@GameTest(environment = "damagetypes_tests:chains_hit_anything")
+	public void gameRuleLetsLightningJumpToAnything(GameTestHelper helper) {
+		Player player = lightningPlayer(helper);
+		assertJumps(helper, player, "cow", other -> { }, true);
+		assertJumps(helper, player, "armor_stand", other -> { }, false);
+		assertJumps(helper, player, "wolf", other -> ((TamableAnimal) other).setOwner(player), false);
+		helper.succeed();
+	}
+
+	/** Hits a pig, and checks if the lightning jumps on to another mob. */
+	private static void assertJumps(GameTestHelper helper, @Nullable LivingEntity attacker, String type,
+			Consumer<LivingEntity> setUp, boolean expected) {
+		ServerLevel level = helper.getLevel();
+		LivingEntity other = (LivingEntity) helper.spawn(type(type), 2, 2, 1);
+		setUp.accept(other);
+		boolean jumped = false;
+		// Without an attacker, it is up to chance.
+		for (int i = 0; i < (attacker == null ? 60 : 1); i++) {
+			LivingEntity pig = still(helper, "pig", 1);
+			pig.hurtServer(level, attacker == null ? DamageKind.LIGHTNING.source(level)
+					: DamageKind.LIGHTNING.source(level, attacker), 2);
+			pig.discard();
+			jumped |= other.hasEffect(Lightning.shockedEffect());
+		}
+		helper.assertTrue(jumped == expected, "jumped to " + type + ": " + jumped);
+		other.discard();
+	}
+
+	/** Always deals exactly its damage, and always chains. */
+	private static Player lightningPlayer(GameTestHelper helper) {
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		player.getAttribute(Lightning.minDamage()).setBaseValue(100);
+		player.getAttribute(Lightning.maxDamage()).setBaseValue(100);
+		player.getAttribute(Lightning.chainChance()).setBaseValue(100);
+		return player;
 	}
 
 	/** Always deals exactly its damage, and never chains. */

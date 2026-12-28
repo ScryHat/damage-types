@@ -86,6 +86,7 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 	@Inject(method = "baseTick", at = @At("HEAD"))
 	private void damagetypes$tick(CallbackInfo ci) {
 		LivingEntity self = (LivingEntity) (Object) this;
+		damagetypes$frost.tickActions(self);
 		if (self.level() instanceof ServerLevel level) {
 			damagetypes$frost.tick(self, level);
 			damagetypes$burning.tick(level, self);
@@ -104,6 +105,14 @@ abstract class LivingEntityMixin implements Burning.Holder, HitWindows.LastHurt,
 	private void damagetypes$frozen(CallbackInfoReturnable<Boolean> cir) {
 		if (Frost.isFrozen((LivingEntity) (Object) this)) {
 			cir.setReturnValue(true);
+		}
+	}
+
+	/** Eating, drawing a bow and the like take longer. */
+	@Inject(method = "updatingUsingItem", at = @At("HEAD"), cancellable = true)
+	private void damagetypes$slowItemUse(CallbackInfo ci) {
+		if (!Frost.actsThisTick((LivingEntity) (Object) this)) {
+			ci.cancel();
 		}
 	}
 

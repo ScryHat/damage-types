@@ -1,4 +1,6 @@
 {
+	"gamerule.damagetypes.lightning_chains_hit_anything": "Lightning damage can jump to anything",
+	"gamerule.damagetypes.lightning_chains_hit_anything.description": "If off, it only jumps to enemies of whoever dealt it, not to animals, villagers or other players.",
 	"damagetypes.kind.physical": "Physical",
 	"damagetypes.kind.fire": "Fire",
 	"damagetypes.kind.chaos": "Chaos",
@@ -48,7 +50,7 @@
 	"death.attack.damagetypes.chaos.player": "%1$s was unmade by chaos while fighting %2$s",
 	"death.attack.damagetypes.chaos_attack": "%1$s was unmade by %2$s",
 	"death.attack.damagetypes.chaos_attack.item": "%1$s was unmade by %2$s using %3$s",
-	"attribute.name.damagetypes.frozen": "Frozen",
+	"attribute.name.damagetypes.action_speed": "Action Speed",
 	"attribute.name.damagetypes.chill_strength": "Chill Strength",
 	"effect.damagetypes.chill": "Chill",
 	"effect.damagetypes.frozen": "Frozen",

@@ -14,9 +14,10 @@ First release. A library for other mods: on its own it changes little: only the 
 - The Poison effect deals chaos damage, and poisoning something again keeps the highest level and longest time. Attributes
   can shorten poison, slow it or block it.
 - Hits close together count: this mod's damage isn't swallowed by the half second after another hit, such as a sword's.
-- Frost chills: each hit fills a meter by the share of health it took, which slows movement and drains quickly. A full
+- Frost chills: each hit fills a meter by the share of health it took, which slows movement and attacks and drains quickly. A full
   meter freezes the target for 3 seconds, held by icicles. Blazes, Magma Cubes and Striders take double frost damage.
-- Lightning deals 50% to 150% of its damage, shocks so that the next hit deals 25% more, and can jump to targets nearby.
+- Lightning deals 50% to 150% of its damage, shocks so that the next hit deals 25% more, and can jump to enemies nearby. A
+  game rule lets it jump to anything.
 - Spirit damage heals the attacker, and can't take more than they can heal from.
 - Attributes change how all of this works for each attacker.
 - Burns of any strength. A target has one, and each new one keeps the highest damage and the longest time of the two.

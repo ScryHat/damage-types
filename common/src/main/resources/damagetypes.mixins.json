@@ -7,10 +7,14 @@
 		"CreeperMixin",
 		"DisplayInvoker",
 		"EntityMixin",
+		"GameRulesInvoker",
 		"LivingEntityMixin",
+		"MobAccessor",
+		"MobMixin",
 		"PlayerMixin",
 		"PoisonMobEffectMixin",
-		"ServerPlayerGameModeMixin"
+		"ServerPlayerGameModeMixin",
+		"TargetGoalAccessor"
 	],
 	"client": [
 		"client.MinecraftMixin"

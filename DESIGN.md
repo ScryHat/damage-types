@@ -43,7 +43,8 @@ Every mob and player has a chill meter from 0 to 100.
 
 - A frost hit adds 2 for each percent of the target's maximum health that it took. Taking a quarter of its health adds 50.
 - The meter drains by 10 a second, quickly enough that you have to keep hitting.
-- The fuller it is, the slower the target moves, up to 80% slower. It doesn't slow attacks.
+- The fuller it is, the slower the target moves and attacks, up to 80% slower. That includes mobs' arrows and spells, Creeper
+  fuses, and how fast players swing, draw a bow and eat.
 - **At 100 the target freezes for 3 seconds.** Icicles grow around it, and it can't move, attack, shoot, cast, eat or use
   anything. The meter goes back to 0, so freezing it again takes just as much as the first time.
 
@@ -55,8 +56,13 @@ Each hit does three things:
 - **Varied damage:** it deals anywhere from 50% to 150% of its damage.
 - **Shock:** for 3 seconds, the next direct hit on the target deals 25% more, whatever type it is. Then the shock is over.
   Burning and poison don't get the bonus and don't use it up.
-- **Chain:** it has a 30% chance to jump to the nearest other target within 4 blocks, for half the damage. It can jump
-  twice, and never hits the same target again. It spares you, your pets, your team and players you can't hurt.
+- **Chain:** it has a 30% chance to jump to the nearest enemy within 4 blocks, for half the damage. It can jump twice, and never
+  hits the same target again.
+
+A player's lightning jumps to hostile mobs, and to neutral ones such as wolves or Endermen only while they are angry at that
+player. Villagers, animals and other players are safe, unless you aim at them. A mob's lightning jumps to players and
+whatever else that mob attacks. A game rule, off by default, lets lightning jump to anything nearby except your pets, your
+team and players you can't hurt.
 
 Lightning bolts from thunderstorms stay as they are, but lightning resistance helps against them.
 

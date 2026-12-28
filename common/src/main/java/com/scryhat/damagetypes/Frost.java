@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * What frost damage does besides hurting: it chills, and enough of it freezes.
  * <ul>
  * <li>Every living entity has a chill meter. Frost hits add to it by the share of maximum health they took, and it drains by
- * itself. The fuller it is, the slower the entity moves.
+ * itself. The fuller it is, the slower the entity moves and acts.
  * <li>A full meter freezes: the target can't move, attack or use anything, and {@link Icicle icicles} hold it. That empties
  * the meter, and nothing fills it until the target thaws.
  * </ul>
@@ -39,13 +39,14 @@ public final class Frost {
 	private static final float DRAIN_PER_SECOND = 10;
 	private static final int FREEZE_TICKS = 60;
 
-	/** Players see the meter as an effect with this many levels, that each slow movement by {@link #SLOW_PER_LEVEL}. */
+	/** Players see the meter as an effect with this many levels, that each slow movement and actions by
+	 * {@link #SLOW_PER_LEVEL}. */
 	private static final int LEVELS = 10;
 	private static final float SLOW_PER_LEVEL = 0.08F;
 
-	/** Above 0 while frozen. Known to all clients, unlike other entities' effects. */
-	static final Attribute FROZEN =
-			new RangedAttribute("attribute.name.damagetypes.frozen", 0, 0, 1).setSyncable(true);
+	/** How fast an entity acts, from 0 (frozen) to 1. Known to all clients, unlike other entities' effects. */
+	static final Attribute ACTION_SPEED =
+			new RangedAttribute("attribute.name.damagetypes.action_speed", 1, 0, 1).setSyncable(true);
 	/** How much more an attacker's hits chill, in percent. */
 	static final Attribute CHILL_STRENGTH =
 			new RangedAttribute("attribute.name.damagetypes.chill_strength", 0, -100, 1000);
@@ -59,6 +60,10 @@ public final class Frost {
 	/** The level of the effect that shows the meter, or 0 without one. */
 	private int level;
 	private boolean wasFrozen;
+	/** Parts of an action that a slowed entity has saved up. It acts when they make a whole one. */
+	private double saved;
+	private boolean acts = true;
+	private boolean evenTick;
 
 	/** Implemented by every living entity. */
 	public interface Target {
@@ -83,10 +88,22 @@ public final class Frost {
 		return BuiltInRegistries.ATTRIBUTE.wrapAsHolder(CHILL_STRENGTH);
 	}
 
+	/**
+	 * The attribute for how fast an entity acts, from 0 to 1: how often mobs think, and so attack, shoot and cast, and how
+	 * fast anyone eats or draws a bow. Players also have vanilla's attack speed.
+	 */
+	public static Holder<Attribute> actionSpeed() {
+		return BuiltInRegistries.ATTRIBUTE.wrapAsHolder(ACTION_SPEED);
+	}
+
 	/** Works on clients too. */
 	public static boolean isFrozen(LivingEntity entity) {
-		Holder<Attribute> attribute = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(FROZEN);
-		return entity.getAttributes().hasAttribute(attribute) && entity.getAttributeValue(attribute) > 0;
+		return speed(entity) <= 0;
+	}
+
+	/** For the mixins: false in the ticks that a slowed entity skips. */
+	public static boolean actsThisTick(LivingEntity entity) {
+		return of(entity).acts;
 	}
 
 	/** How full the target's chill meter is, from 0 to 100. Only known to the server. */
@@ -130,6 +147,21 @@ public final class Frost {
 		double strength = source.getEntity() instanceof LivingEntity attacker
 				? 1 + attacker.getAttributeValue(chillStrength()) / 100 : 1;
 		addChill(entity, (float) (healthLost / entity.getMaxHealth() * 100 * CHILL_PER_PERCENT * strength));
+	}
+
+	/** For the mixin: called every tick, on servers and clients. */
+	public void tickActions(LivingEntity entity) {
+		// Two ticks at a time, because mobs do some of their thinking only in even ticks. At half speed, a mob could otherwise
+		// miss all of those.
+		evenTick = !evenTick;
+		if (!evenTick) {
+			return;
+		}
+		saved += speed(entity);
+		acts = saved >= 0.999;
+		if (acts) {
+			saved = Math.max(saved - 1, 0);
+		}
 	}
 
 	/** For the mixin: called every tick. */
@@ -186,12 +218,12 @@ public final class Frost {
 
 	/** For the entrypoints: registers the effects. After the attributes. */
 	public static void registerEffects(BiConsumer<Identifier, MobEffect> registry) {
-		chill = slowing(0x9BD8F0, "chill", -SLOW_PER_LEVEL);
+		chill = slowing(0x9BD8F0, "chill", -SLOW_PER_LEVEL)
+				.addAttributeModifier(Attributes.ATTACK_SPEED, id("chill"), -SLOW_PER_LEVEL,
+						AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		frozen = slowing(0x5AA9E6, "frozen", -1)
 				.addAttributeModifier(Attributes.JUMP_STRENGTH, id("frozen"), -1,
-						AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
-				.addAttributeModifier(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(FROZEN), id("frozen"), 1,
-						AttributeModifier.Operation.ADD_VALUE);
+						AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 		registry.accept(id("chill"), chill);
 		registry.accept(id("frozen"), frozen);
 	}
@@ -200,10 +232,15 @@ public final class Frost {
 		MobEffect effect = new MobEffect(MobEffectCategory.HARMFUL, color, ParticleTypes.SNOWFLAKE) {
 		};
 		return effect
+				.addAttributeModifier(actionSpeed(), id(name), amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
 				.addAttributeModifier(Attributes.MOVEMENT_SPEED, id(name), amount,
 						AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
 				.addAttributeModifier(Attributes.FLYING_SPEED, id(name), amount,
 						AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+	}
+
+	private static double speed(LivingEntity entity) {
+		return entity.getAttributes().hasAttribute(actionSpeed()) ? entity.getAttributeValue(actionSpeed()) : 1;
 	}
 
 	private static Frost of(LivingEntity entity) {

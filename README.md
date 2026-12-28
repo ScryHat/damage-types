@@ -101,14 +101,18 @@ To players it is ordinary fire: same flames, water puts it out, and Fire Protect
 This mod's `frost` damage also chills, by itself. Vanilla's freezing doesn't, but any damage type in the damage type tag
 `damagetypes:chills` does.
 
-- **Chill** slows movement. Every mob and player has a chill meter from 0 to 100. A frost hit adds 2 for each percent of
+- **Chill** slows movement and attacks. Every mob and player has a chill meter from 0 to 100. A frost hit adds 2 for each percent of
   maximum health it takes, and the meter drains 10 a second by itself, so building it up takes hits in quick succession.
-  Movement is up to 80% slower. Players see it as the effect `damagetypes:chill`, with 10 levels.
+  Everything is up to 80% slower: movement, mobs' attacks, shots and spells, Creeper fuses, and players' attack speed,
+  bows and eating. Mining isn't slowed. Players see it as the effect `damagetypes:chill`, with 10 levels.
 - **Freeze**: a full meter freezes the target for 3 seconds (the effect `damagetypes:frozen`). It can't move, attack, shoot,
   cast or use anything, but it can still be pushed. The meter is emptied, and stays empty until it thaws, so freezing it
   again takes as much as the first time.
 
 There are no exceptions for bosses: their health makes them hard to freeze.
+
+The attribute `damagetypes:action_speed`, from 0 to 1, is what slows actions, and 0 is frozen. A mob that acts outside its
+AI can check `Frost.actsThisTick(mob)`.
 
 ```java
 Frost.addChill(target, 20);     // like a hit that took 10% of its health, but without damage
@@ -127,9 +131,13 @@ works on them, but any damage type in the damage type tag `damagetypes:shocks` d
   `damagetypes:shocked`). It works for damage of any kind, except over time and from the surroundings, such as burning,
   poison or a fall. The hit that shocks doesn't get it. Add your own damage over time to the damage type tag
   `damagetypes:over_time`.
-- **Chain:** each hit has a 30% chance to jump to the nearest target within 4 blocks that it can see, for half the
-  damage. It jumps twice at most, never to the same target again, and each jump shocks too. It spares the attacker, their
-  mount, pets and team, and players they can't hurt.
+- **Chain:** each hit has a 30% chance to jump to the nearest enemy within 4 blocks that it can see, for half the
+  damage. It jumps twice at most, never to the same target again, and each jump shocks too. The first target can be
+  anything.
+  - Enemies of a player are hostile mobs, and neutral ones such as Endermen or wolves while they are angry at that player.
+  - Enemies of a mob are players it is hostile to and whatever else it attacks. Pets go by their owner.
+  - The game rule `damagetypes:lightning_chains_hit_anything`, off by default, lets it jump to anything nearby, except the
+    attacker, their mount, pets and team, and players they can't hurt.
 
 `Lightning.shock(target, attacker)` shocks without damage.
 
