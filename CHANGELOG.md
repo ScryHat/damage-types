@@ -3,6 +3,14 @@
 Each release needs a `## <version>` section here before it is published: CI copies it into the
 changelog in scryhat-mc-mods. Newest first.
 
+## 0.3.0
+
+- Poison can stack: the new game rule `damagetypes:max_poison_doses` sets how many poisonings hurt at once, each with its own
+  speed and time.
+- It is 1 by default, which works as in the base game. Before, a short Poison II made a long Poison I just as strong for all of
+  its time. Now Poison I continues when Poison II runs out.
+- Areas from other mods can use `Poison.keepPoisoned`, which never stacks. Lingering potions don't either.
+
 ## 0.2.0
 
 - Server owners can set how much any mob resists each type of damage, other mods' mobs included, in

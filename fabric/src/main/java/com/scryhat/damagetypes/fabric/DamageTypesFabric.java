@@ -4,6 +4,7 @@ import com.scryhat.damagetypes.Frost;
 import com.scryhat.damagetypes.Lightning;
 import com.scryhat.damagetypes.MobResistances;
 import com.scryhat.damagetypes.ModAttributes;
+import com.scryhat.damagetypes.ModGameRules;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -18,7 +19,7 @@ public final class DamageTypesFabric implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		registerAttributes();
-		Lightning.registerGameRules();
+		ModGameRules.register();
 		Lightning.registerEffects((id, effect) -> Registry.register(BuiltInRegistries.MOB_EFFECT, id, effect));
 		Frost.registerEffects((id, effect) -> Registry.register(BuiltInRegistries.MOB_EFFECT, id, effect));
 		ServerLifecycleEvents.SERVER_STARTED.register(DamageTypesFabric::loadSettings);

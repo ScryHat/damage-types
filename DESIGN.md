@@ -7,7 +7,7 @@ jumps between targets, spirit damage steals health.
 It is a library. On its own it changes almost nothing in the game. It is there so that several mods can add ice spells,
 flaming swords or lightning-proof armor that all work together.
 
-**Status (December 2026):** everything under "The types" and "Shared rules" is in version 0.2.0. The
+**Status (December 2026):** everything under "The types" and "Shared rules" is in version 0.3.0. The
 ideas under "For later" aren't built. **All numbers are starting points** to be tuned by playing.
 
 One heart is 2 health, and all damage here is in health.
@@ -88,8 +88,13 @@ Withering counts as spirit damage, so spirit resistance helps against it, but it
 ### Chaos and poison
 Nothing resists chaos: no armor, no enchantment, no potion.
 
-It is what the Poison effect deals. Poison still can't kill you, though other chaos damage can. Since you can't resist the
-damage, resisting poison means resisting the effect itself. Gear can make poison:
+It is what the Poison effect deals. Poison still can't kill you, though other chaos damage can.
+
+**Poison can stack.** Every bite, sting or potion adds a dose that hurts at its own speed and runs out by itself. A game rule
+sets how many can hurt at once. It is 1 by default, which is how the base game works: only the strongest poison counts. At 5,
+five doses of Poison I hurt five times as much as one. Milk cures them all.
+
+Since you can't resist the damage, resisting poison means resisting the effect itself. Gear can make poison:
 
 - run out sooner,
 - hurt less often,
@@ -97,16 +102,16 @@ damage, resisting poison means resisting the effect itself. Gear can make poison
 
 ## Shared rules
 
-**Burning and poison don't stack.** A target has one burn and one poison. When it gets another, from anywhere, it keeps the
-highest damage and the longest time left of the two.
+**Burning doesn't stack**, and neither does [poison](#chaos-and-poison) unless a game rule says so. A target has one burn. When
+it gets another, from anywhere, it keeps the highest damage and the longest time left of the two.
 
 **Hits close together all count.** Normally, Minecraft ignores most damage for half a second after a hit. Here, that half
 second is separate for each type and each attacker. A sword that deals physical and frost damage gets both, and two players
 casting at the same target don't cancel each other out.
 
 **Areas on the ground apply the effect, not hits.** Burning ground sets you on fire, an icy patch keeps you chilled, and a
-toxic cloud poisons you. So standing in one keeps the effect going, and it runs out after you leave. This is advice for mods,
-not something the game enforces.
+toxic cloud poisons you. So standing in one keeps the effect going, and it runs out after you leave. It never
+adds up while you stand there: a toxic cloud is one dose of poison. This is advice for mods, not something the game enforces.
 
 **Server owners decide what mobs resist.** A settings file on the server sets how much any mob, from Minecraft or another
 mod, resists each type: from immune, through half and normal, to taking up to five times the damage. It can name one mob or a

@@ -19,6 +19,6 @@ abstract class PoisonMobEffectMixin {
 	@Inject(method = "applyEffectTick", at = @At("HEAD"), cancellable = true)
 	private void damagetypes$tick(ServerLevel level, LivingEntity entity, int amplifier,
 			CallbackInfoReturnable<Boolean> cir) {
-		cir.setReturnValue(Poison.tick(level, entity, amplifier));
+		cir.setReturnValue(Poison.tick(level, entity));
 	}
 }

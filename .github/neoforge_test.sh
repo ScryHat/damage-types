@@ -54,6 +54,7 @@ wait_for() {
 	echo '{ "minecraft:spider": { "poison_duration": 0 } }' >"$settings"
 	echo reload
 	wait_for 'Applied effect (Poison|1) to Spider' 'effect give @e[tag=spider] minecraft:poison 1000'
+	echo 'gamerule damagetypes:max_poison_doses'
 	for tag in normal resistant immune; do
 		echo "data get entity @e[tag=$tag,limit=1] Health"
 	done
@@ -65,7 +66,7 @@ if [[ $health != '4.0f 8.0f 10.0f' ]]; then
 	echo "Expected health 4.0f 8.0f 10.0f (hit twice, resistant, immune to poison), got: $health"
 	exit 1
 fi
-for check in '\] chill works' '\] icicles work' '\] settings created' 'Applied effect (Poison|1) to Spider'; do
+for check in '\] chill works' '\] icicles work' '\] settings created' 'max_poison_doses.* 1$' 'Applied effect (Poison|1) to Spider'; do
 	if ! grep -qE "$check" "$log"; then
 		echo "Missing: $check"
 		exit 1
