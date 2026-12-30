@@ -1,7 +1,6 @@
 # Damage Types releases
 
-Each release needs a `## <version>` section here before it is published: CI copies it into the
-changelog in scryhat-mc-mods. Newest first.
+Release history, newest first. The shared workflow takes release notes from `release.json`, not this file.
 
 ## 0.3.0
 
