@@ -330,12 +330,14 @@ Add `-Pnewest_patch` to any run command to use the newest patch instead; CI test
 update `minecraft_patches` and the `newest_*` versions in the file. Only if a patch breaks the mod does it need jars of its own.
 
 To support another major version, add a file to `versions/`, and the version to the test matrix in
-`.github/workflows/damagetypes.yml`.
+`.github/workflows/release.yml`.
 
 ## Releasing
-CI (`.github/workflows/damagetypes.yml`) builds and checks the jars for every Minecraft version on every pull request
-and push to `main` that touches the mod. To release, bump `mod_version` in `gradle.properties`, add a `## <version>` section to
-`CHANGELOG.md`, and push to `main`: CI publishes the jars to
-[scryhat-mc-mods](https://github.com/ScryHat/scryhat-mc-mods) and updates its READMEs and `mod.json` there
-(`.github/catalog.py`), creating the mod's page on the first release. Pushes that don't bump the version publish
-nothing. Publishing needs the `SCRYHAT_MODS_TOKEN` secret, a token with Contents write on scryhat-mc-mods only.
+Only a root `release.json` requests publication. For a new Damage Types release, set `version` to match
+`mod_version` in `gradle.properties`, keep `channel` at `stable`, and put the release notes in `changelog`.
+A version bump or a `CHANGELOG.md` edit alone does not request a release.
+
+On a push to `main`, the shared [ScryHat workflow](https://github.com/ScryHat/scryhat-mc-mods) runs only after
+all eight jars pass metadata and catalog compatibility checks and both loaders pass server tests on the first
+release and newest patch of each Minecraft version. Pull requests touching the mod, `v*` tags and manual runs
+only run checks; they cannot publish.
